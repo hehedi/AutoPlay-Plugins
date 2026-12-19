@@ -83,7 +83,7 @@ def main() -> int:
             continue
         expected_tier = "official" if "official" in path.parts else "community"
         entry = json.loads(path.read_text(encoding="utf-8"))
-        validate_entry(entry, expected_tier, path)
+        validate_entry(entry, expected_tier, str(path), enforce_filename=True, source_file=path)
         print(f"[SCHEMA OK] {path.name} ({entry['id']}, tier={expected_tier})")
         if args.verify_downloads:
             for release in entry["releases"]:
