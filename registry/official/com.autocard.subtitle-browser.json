@@ -1,0 +1,44 @@
+{
+  "id": "com.autocard.subtitle-browser",
+  "tier": "official",
+  "target": "client",
+  "category": "playback",
+  "name": "字幕浏览器",
+  "localizedNames": {
+    "zh-CN": "字幕浏览器",
+    "zh-TW": "字幕瀏覽器",
+    "en-US": "Subtitle Browser"
+  },
+  "summary": "Inspect, search, and jump to dialogue cues across embedded and external subtitle tracks.",
+  "localizedSummaries": {
+    "zh-CN": "实时浏览、检索并点击跳转当前视频的内嵌与外挂字幕时间轴。",
+    "zh-TW": "即時瀏覽、搜尋並點擊跳轉目前影片的內嵌與外掛字幕時間軸。",
+    "en-US": "Browse, search, and seek directly to cues in embedded and external subtitles."
+  },
+  "author": "hehedi",
+  "license": "Proprietary",
+  "iconGlyph": "\uED1E",
+  "homepageUrl": "https://github.com/hehedi/AutoPlay-Plugins",
+  "repositoryUrl": "https://github.com/hehedi/AutoPlay-Plugins",
+  "tags": ["subtitle", "playback", "search"],
+  "releases": [
+    {
+      "version": "1.0.1",
+      "publishedUtc": "2026-12-19T00:00:00Z",
+      "apiMajor": 1,
+      "minimumHostVersion": "1.18.5",
+      "requiresComponents": ["autoplay"],
+      "permissions": ["session.read", "playback.subtitles.read", "playback.control", "ui.panel"],
+      "packages": [
+        {
+          "rid": "any",
+          "channels": ["Desktop", "MicrosoftStore"],
+          "fileName": "SubtitleBrowser.autoplayex",
+          "sizeBytes": 8129,
+          "sha256": "DF25AEE94F71EBBD5B92DF24885F63C00B5FFD7D8A57CDDEFEC050C2777836B5",
+          "downloadUrl": "https://github.com/hehedi/AutoPlay-Plugins/releases/download/official-1.18.5-b1792/SubtitleBrowser.autoplayex"
+        }
+      ]
+    }
+  ]
+}

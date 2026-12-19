@@ -1,0 +1,44 @@
+{
+  "id": "com.autocard.squeezelite-terminal",
+  "tier": "official",
+  "target": "server",
+  "category": "library-server",
+  "name": "Squeezelite 播放终端",
+  "localizedNames": {
+    "zh-CN": "Squeezelite 播放终端",
+    "zh-TW": "Squeezelite 播放終端",
+    "en-US": "Squeezelite Playback Terminal"
+  },
+  "summary": "SlimProto server plugin for AutoLibrary enabling gapless lossless streaming to Squeezelite Hi-Fi endpoints.",
+  "localizedSummaries": {
+    "zh-CN": "AutoLibrary 服务端 SlimProto 协议插件，支持向 Squeezelite 网播设备无损无缝推送音频与 DSD。",
+    "zh-TW": "AutoLibrary 伺服器端 SlimProto 協定外掛，支援向 Squeezelite 串流裝置無損無縫推送音訊與 DSD。",
+    "en-US": "AutoLibrary server plugin implementing SlimProto for lossless gapless streaming to Squeezelite endpoints."
+  },
+  "author": "hehedi",
+  "license": "Proprietary",
+  "iconGlyph": "\uE968",
+  "homepageUrl": "https://github.com/hehedi/AutoPlay-Plugins",
+  "repositoryUrl": "https://github.com/hehedi/AutoPlay-Plugins",
+  "tags": ["server", "squeezelite", "slimproto", "hifi", "streaming"],
+  "releases": [
+    {
+      "version": "1.0.3",
+      "publishedUtc": "2026-12-19T00:00:00Z",
+      "apiMajor": 3,
+      "minimumHostVersion": "1.18.5",
+      "requiresComponents": ["autolibrary"],
+      "permissions": ["library.terminal.server", "storage.plugin"],
+      "packages": [
+        {
+          "rid": "any",
+          "channels": ["Desktop", "MicrosoftStore"],
+          "fileName": "SqueezeliteTerminal.autoplayex",
+          "sizeBytes": 97398,
+          "sha256": "C7B8332C20001B2D9EA3081426D143B485914262D2FEC1DF61AC4E00040258BA",
+          "downloadUrl": "https://github.com/hehedi/AutoPlay-Plugins/releases/download/official-1.18.5-b1792/SqueezeliteTerminal.autoplayex"
+        }
+      ]
+    }
+  ]
+}

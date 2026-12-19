@@ -1,0 +1,44 @@
+{
+  "id": "com.autocard.venh.visual-suite",
+  "tier": "official",
+  "target": "client",
+  "category": "video",
+  "name": "视频增强 · Video Enhancer",
+  "localizedNames": {
+    "zh-CN": "视频增强 · Video Enhancer",
+    "zh-TW": "影片增強 · Video Enhancer",
+    "en-US": "Video Enhancer"
+  },
+  "summary": "GPU deband, denoise, anti-ringing upscaling, detail enhancement, and frame interpolation for Windows.",
+  "localizedSummaries": {
+    "zh-CN": "基于 D3D11/GPU 的实时视频去色带、降噪、抗振铃缩放、细节增强与运动插帧套件。",
+    "zh-TW": "基於 D3D11/GPU 的即時影片去色帶、降噪、抗振鈴縮放、細節增強與動態補幀套件。",
+    "en-US": "Real-time GPU deband, denoise, anti-ringing upscaling, sharpening, and frame interpolation for Windows."
+  },
+  "author": "hehedi",
+  "license": "Proprietary",
+  "iconGlyph": "\uE714",
+  "homepageUrl": "https://github.com/hehedi/AutoPlay-Plugins",
+  "repositoryUrl": "https://github.com/hehedi/AutoPlay-Plugins",
+  "tags": ["video", "gpu", "upscale", "deband", "vfi"],
+  "releases": [
+    {
+      "version": "1.1.7",
+      "publishedUtc": "2026-12-19T00:00:00Z",
+      "apiMajor": 4,
+      "minimumHostVersion": "1.18.5",
+      "requiresComponents": ["autoplay"],
+      "permissions": ["playback.video.enhancement", "playback.video.frame_interpolation", "ui.panel"],
+      "packages": [
+        {
+          "rid": "win-x64",
+          "channels": ["Desktop", "MicrosoftStore"],
+          "fileName": "VideoEnhancer.autoplayex",
+          "sizeBytes": 21257009,
+          "sha256": "222E54E5E585F92813F7D7DA388C699F8523513257663F87A003FEB5438E8F6D",
+          "downloadUrl": "https://github.com/hehedi/AutoPlay-Plugins/releases/download/official-1.18.5-b1792/VideoEnhancer.autoplayex"
+        }
+      ]
+    }
+  ]
+}

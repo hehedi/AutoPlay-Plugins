@@ -1,34 +1,26 @@
-# AutoCard / AutoPlay / AutoLibrary 开放接口与插件文档
+# AutoPlay / AutoLibrary Official & Community Plugin Repository
 
-**语言 / Language：** **简体中文** | [English](README.en.md)
+这是 **AutoPlay / AutoLibrary** 的官方与社区在线插件目录仓库（`https://github.com/hehedi/AutoPlay-Plugins`）。
 
-> **主开发指南（推荐从这里开始）**：[简体中文版](API_DEVELOPER_GUIDE.md) · [English Version](API_DEVELOPER_GUIDE.en.md)
+客户端（独立 Desktop 版与 Microsoft Store 版）默认直接从 GitHub Pages 拉取静态索引 `https://hehedi.github.io/AutoPlay-Plugins/catalog.v1.json`；Steam 发行版统一走 Steam 创意工坊。
 
-这里放的是 AutoCard 套件（宿主版本 **1.18.5**，.NET 10 / Avalonia 12.1.2 / FluentAvalonia 3.1.0）全部对外开放的接口文档、JSON Schema 和可运行样例。不管你是想自己写插件，还是准备把文档交给 AI 助手帮你生成代码，都可以从这里直接挑对应的材料。
+## 两种上架方式（可同时混用）
 
-## 文档导航
+### 方式 A：文件夹直传（最省事，推荐用于 ≤ 25 MB 的官方与社区插件）
+直接将 `.autoplayex` 拖进对应目录提交，**无需创建 Release、无需手写 JSON、无需算 SHA-256**：
+- `packages/official/`：官方插件（全部 7 个内置插件均在 25 MB 以内，最大 21.3 MB，可直接用 GitHub 网页拖拽上传）
+- `packages/official-store/`：仅限 Microsoft Store 渠道的官方变体（例如商店合规版 `OnlineMetadata.autoplayex`）
+- `packages/community/`：小型社区插件直传目录（PR 提交，≤ 25 MB）
 
-| 文件 | 里面有什么 |
-| --- | --- |
-| [API_DEVELOPER_GUIDE.md](API_DEVELOPER_GUIDE.md) | **完整一站式开放指南（简体中文）**：覆盖 v1～v4 插件包、20 条回环 HTTP/SSE 端点、多模态推理 HTTP API、AutoCard 工具箱 API v2.0、免代码定制、以及用 AI 协助开发插件的提示词与避坑清单 |
-| [API_DEVELOPER_GUIDE.en.md](API_DEVELOPER_GUIDE.en.md) | **Complete Open API & Plugin Development Guide (English)** |
-| [LYRIC_API.md](LYRIC_API.md) | 实时歌词与逐字进度回环接口详解（适合做桌面歌词、状态栏歌词） |
-| [SCRIPT_API_V2.md](SCRIPT_API_V2.md) | JavaScript 在线元数据与歌词源（API v2 / Jint 沙箱）详解 |
-| [provider-mapping.md](provider-mapping.md) | 常见影视/动漫/音乐站点到 58 个编辑性元数据字段的映射参考 |
-| [MULTIMODAL_INFERENCE_API_V1.md](MULTIMODAL_INFERENCE_API_V1.md) | AutoLibrary 多模态推理 HTTP API v1（接入自定义 Python / ONNX / GPU 推理服务） |
-| [TOOLBOX_EXTENSION_SPEC.md](TOOLBOX_EXTENSION_SPEC.md) | AutoCard 工具箱第三方扩展开发规范（Toolbox API v2.0） |
-| [SQUEEZELITE_PLUGIN.md](../development/SQUEEZELITE_PLUGIN.md) | AutoLibrary 服务端播放终端插件参考实现（API v3 / SlimProto） |
-| [FRAME_INTERPOLATION_PLUGIN_API.md](../development/FRAME_INTERPOLATION_PLUGIN_API.md) | AutoPlay 视频插帧插件与 Native C ABI v1 详解（API v4） |
+提交后 GitHub Actions 会自动读取每个 `.autoplayex` 里的 `manifest.json`、多语言词典与图标，自动生成 `catalog.v1.json` 并把 `.autoplayex` 一起托管在 GitHub Pages 上，软件里几十秒后直接可见并支持一键安装。
 
-## 契约文件、C 头文件与可运行样例
+### 方式 B：JSON 注册 + GitHub Releases（适用于 > 50 MB 的大体积插件，如多模态 528 MB）
+- `registry/official/<plugin-id>.json`：官方大体积插件或额外元数据补充（如多语言标签/简介；若同名插件同时放在 `packages/official/`，会自动以文件夹内的最新 `.autoplayex` 覆盖版本号、大小、SHA-256 和下载地址）。
+- `registry/community/<plugin-id>.json`：社区开发者通过 PR 登记 GitHub Release 下载链接。
 
-- **机器可读契约**：[openapi.json](openapi.json) · [package.schema.json](package.schema.json) · [metadata.schema.json](metadata.schema.json) · [toolbox-manifest.schema.json](toolbox-manifest.schema.json)
-- **原生模块 C99 头文件**：[autocard_vfi_abi.h](../../Shared/src/extensions/AutoCard.Player.Extensibility/Native/autocard_vfi_abi.h)（视频插帧） · [autocard_venh_abi.h](../../Shared/src/extensions/AutoCard.Player.Extensibility/Native/autocard_venh_abi.h)（视频画面增强）
-- **示例代码**：[examples/README.md](examples/README.md)（包含声明式主题包 `soft-player`、回环读取脚本 `read-current.py`、打包脚本 `build-example.py`、AutoCard 工具箱样例 `toolbox-sample`、Python 多模态服务参考 `multimodal-search-python`）
+## 首次启用 GitHub Pages
 
-## 用户速查：怎么安装、更新与安全启动
-
-1. **安装 `.autoplayex` 插件**：在 AutoPlay 或 AutoLibrary 打开「设置 → 插件 → 载入插件」，选单个 `.autoplayex` 文件；核对权限并同意后即可启用。非官方签名的社区插件会多弹一次安全确认框，确认来源可信后再装。
-2. **安装 AutoCard 工具箱扩展**：把工具目录（含 `toolbox-manifest.json`）或单 DLL 放到 `<AutoCard安装目录>/tools/toolbox/`，重启 AutoCard 后在工具箱页面出现。
-3. **升级与回退**：`.autoplayex` 升级需要相同 `id` 和更高的三段版本号，不允许同版本覆盖或降级；升级失败会自动保留上一个可用版本和你的设置。
-4. **装了异常插件打不开怎么办**：同一个扩展连续 3 次在启动时失败会自动触发安全跳过；也可以用命令行 `AutoPlay.exe --no-extensions`（文件路径放在 `--` 后面）干净启动。开启音视频处理插件后如遇意外闪退，重启时宿主会自动把对应面板总开关拨回关闭，同时保留你的参数与预设。
+1. 在仓库 **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**。
+2. 将 `packages/official/`、更新后的 `scripts/build_catalog.py` 和 `.github/workflows/publish-catalog.yml` 推送到 `main` 分支。
+3. 把 `V:\autoSD\release\Windows\AutoCard\Plugin\*.autoplayex` 全部上传到仓库的 `packages/official/` 目录并提交。
+4. 等待 **Actions → Publish Plugin Catalog to GitHub Pages** 变绿后，打开软件「设置 → 插件 → 获取插件」即可看到并一键下载安装。
