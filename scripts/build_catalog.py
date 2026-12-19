@@ -23,6 +23,7 @@ import argparse
 import datetime as dt
 import hashlib
 import json
+import posixpath
 import re
 import shutil
 import sys
@@ -38,8 +39,12 @@ ALLOWED_RIDS = {"any", "win-x64", "win-arm64", "linux-x64", "linux-arm64", "osx-
 ALLOWED_CHANNELS = {"Desktop", "MicrosoftStore"}
 MAX_CATALOG_BYTES = 2 * 1024 * 1024
 MAX_ICON_BYTES = 64 * 1024
+MAX_README_BYTES = 64 * 1024
+MAX_PREVIEW_IMAGE_BYTES = 512 * 1024
 DEFAULT_PAGES_BASE_URL = "https://hehedi.github.io/AutoPlay-Plugins"
 DEFAULT_REPO_URL = "https://github.com/hehedi/AutoPlay-Plugins"
+MD_IMAGE_RE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+LANG_TAG_RE = re.compile(r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,2}$")
 
 
 def infer_category(manifest: dict) -> str:
@@ -113,12 +118,154 @@ def extract_locales(zf: zipfile.ZipFile) -> tuple[dict[str, str], dict[str, str]
     return names, summaries
 
 
+def is_valid_image_magic(data: bytes) -> bool:
+    if len(data) < 12:
+        return False
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return True
+    if data[:3] == b"\xff\xd8\xff":
+        return True
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return True
+    return False
+
+
+def stage_markdown_and_images(
+    markdown_text: str,
+    source_dir: Path,
+    repo_root: Path,
+    plugin_id: str,
+    out_file_name: str,
+    docs_out_dir: Path,
+    zf: zipfile.ZipFile | None = None,
+    zip_doc_dir: str | None = None,
+) -> str:
+    """Copy local preview images referenced by Markdown into _site/docs/images/<id>/ and emit rewritten .md."""
+    docs_out_dir.mkdir(parents=True, exist_ok=True)
+    images_out_dir = docs_out_dir / "images" / plugin_id
+    resolved_root = repo_root.resolve()
+
+    def rewrite_image(match: re.Match[str]) -> str:
+        alt = match.group(1)
+        src = match.group(2).strip()
+        if src.startswith("https://"):
+            return match.group(0)
+        if "://" in src or src.startswith("//"):
+            return match.group(0)
+
+        img_bytes: bytes | None = None
+        img_name: str | None = None
+        if zf is not None and zip_doc_dir is not None:
+            zip_rel = posixpath.normpath(posixpath.join(zip_doc_dir, src)).lstrip("/")
+            if not zip_rel.startswith("..") and zip_rel in zf.namelist():
+                img_bytes = zf.read(zip_rel)
+                img_name = Path(zip_rel).name
+
+        if img_bytes is None:
+            candidate = (source_dir / src).resolve()
+            try:
+                candidate.relative_to(resolved_root)
+            except ValueError as exc:
+                raise ValueError(f"{plugin_id}: preview image path escapes repository root: '{src}'") from exc
+            if not candidate.is_file():
+                return match.group(0)
+            img_name = candidate.name
+            img_bytes = candidate.read_bytes()
+
+        assert img_name is not None
+        ext = Path(img_name).suffix.lower()
+        if ext not in {".png", ".jpg", ".jpeg", ".webp"}:
+            raise ValueError(f"{plugin_id}: unsupported preview image format '{img_name}' (use PNG/JPEG/WebP)")
+        size = len(img_bytes)
+        if size <= 0 or size > MAX_PREVIEW_IMAGE_BYTES:
+            raise ValueError(f"{plugin_id}: preview image '{img_name}' exceeds 512 KiB limit ({size} B)")
+        if not is_valid_image_magic(img_bytes):
+            raise ValueError(f"{plugin_id}: preview image '{img_name}' failed PNG/JPEG/WebP header check")
+        images_out_dir.mkdir(parents=True, exist_ok=True)
+        (images_out_dir / img_name).write_bytes(img_bytes)
+        return f"![{alt}](images/{plugin_id}/{quote(img_name)})"
+
+    rewritten = MD_IMAGE_RE.sub(rewrite_image, markdown_text)
+    encoded = rewritten.encode("utf-8")
+    if len(encoded) > MAX_README_BYTES:
+        raise ValueError(f"{plugin_id}: Markdown introduction exceeds 64 KiB limit ({len(encoded)} B)")
+    (docs_out_dir / out_file_name).write_bytes(encoded)
+    return f"docs/{out_file_name}"
+
+
+def discover_plugin_readmes(
+    pkg_path: Path | None,
+    zf: zipfile.ZipFile | None,
+    plugin_id: str,
+    repo_root: Path,
+    docs_out_dir: Path,
+) -> tuple[str | None, dict[str, str]]:
+    """
+    Auto-discover Markdown introductions in priority order:
+    1. Sidecar <FileStem>.md and <FileStem>.<lang>.md in the same folder as the .autoplayex
+    2. Repo-level docs/<plugin-id>.md and docs/<plugin-id>.<lang>.md
+    3. Embedded docs/README.md inside the .autoplayex archive
+    """
+    default_readme_rel: str | None = None
+    localized_readmes: dict[str, str] = {}
+
+    default_candidates: list[Path] = []
+    localized_roots: list[tuple[Path, str]] = []
+    if pkg_path is not None:
+        pkg_dir = pkg_path.parent
+        stem = pkg_path.stem
+        default_candidates.extend([pkg_dir / f"{stem}.md", pkg_dir / f"{plugin_id}.md"])
+        localized_roots.extend([(pkg_dir, stem), (pkg_dir, plugin_id)])
+    default_candidates.append(repo_root / "docs" / f"{plugin_id}.md")
+    localized_roots.append((repo_root / "docs", plugin_id))
+
+    # 1. Default .md (sidecar next to .autoplayex or repo docs/<id>.md)
+    for candidate in default_candidates:
+        if candidate.is_file():
+            text = candidate.read_text(encoding="utf-8")
+            if text.strip():
+                default_readme_rel = stage_markdown_and_images(
+                    text, candidate.parent, repo_root, plugin_id, f"{plugin_id}.md", docs_out_dir
+                )
+                break
+
+    # 2. Localized .<lang>.md (e.g. SubtitleBrowser.en-US.md / docs/<id>.en-US.md)
+    for search_dir, prefix in localized_roots:
+        if not search_dir.is_dir():
+            continue
+        for md_file in sorted(search_dir.glob(f"{prefix}.*.md")):
+            suffix_part = md_file.name[len(prefix) + 1 : -3]
+            if not LANG_TAG_RE.match(suffix_part) or suffix_part in localized_readmes:
+                continue
+            text = md_file.read_text(encoding="utf-8")
+            if text.strip():
+                localized_readmes[suffix_part] = stage_markdown_and_images(
+                    text, md_file.parent, repo_root, plugin_id, f"{plugin_id}.{suffix_part}.md", docs_out_dir
+                )
+
+    # 3. Fallback to embedded docs/README.md inside the .autoplayex ZIP
+    if default_readme_rel is None and zf is not None and "docs/README.md" in zf.namelist():
+        embedded = zf.read("docs/README.md").decode("utf-8", errors="replace").strip()
+        if embedded:
+            fallback_dir = pkg_path.parent if pkg_path is not None else repo_root
+            default_readme_rel = stage_markdown_and_images(
+                embedded, fallback_dir, repo_root, plugin_id, f"{plugin_id}.md", docs_out_dir, zf=zf, zip_doc_dir="docs"
+            )
+
+    if default_readme_rel is None and localized_readmes:
+        default_readme_rel = localized_readmes.get("zh-CN") or localized_readmes.get("en-US") or next(iter(localized_readmes.values()))
+
+    return default_readme_rel, localized_readmes
+
+
 def inspect_autoplayex(
     pkg_path: Path,
     folder_kind: str,
     expected_tier: str,
     pages_base_url: str,
+    repo_root: Path,
     icons_out_dir: Path,
+    docs_out_dir: Path,
     packages_out_dir: Path,
 ) -> tuple[dict, dict]:
     raw_bytes = pkg_path.read_bytes()
@@ -144,6 +291,10 @@ def inspect_autoplayex(
                     icon_file = f"{manifest['id']}{ext}"
                     (icons_out_dir / icon_file).write_bytes(icon_bytes)
                     icon_rel_path = f"icons/{icon_file}"
+
+        readme_rel_path, localized_readmes = discover_plugin_readmes(
+            pkg_path, zf, str(manifest["id"]), repo_root, docs_out_dir
+        )
 
     plugin_id = str(manifest["id"])
     if expected_tier == "community" and plugin_id.lower().startswith("com.autocard."):
@@ -205,6 +356,10 @@ def inspect_autoplayex(
         entry["iconPath"] = icon_rel_path
     elif isinstance(manifest.get("iconGlyph"), str) and len(manifest["iconGlyph"]) == 1:
         entry["iconGlyph"] = manifest["iconGlyph"]
+    if readme_rel_path:
+        entry["readmePath"] = readme_rel_path
+    if localized_readmes:
+        entry["localizedReadmePaths"] = localized_readmes
 
     return entry, pkg_obj
 
@@ -221,6 +376,10 @@ def merge_package_into_entry(base_entry: dict, scanned_entry: dict, scanned_pkg:
         merged["localizedNames"] = scanned_entry["localizedNames"]
     if "localizedSummaries" not in merged and "localizedSummaries" in scanned_entry:
         merged["localizedSummaries"] = scanned_entry["localizedSummaries"]
+    if "readmePath" in scanned_entry:
+        merged["readmePath"] = scanned_entry["readmePath"]
+    if "localizedReadmePaths" in scanned_entry:
+        merged["localizedReadmePaths"] = scanned_entry["localizedReadmePaths"]
 
     scanned_rel = scanned_entry["releases"][0]
     releases = [dict(r) for r in merged.get("releases", [])]
@@ -317,6 +476,7 @@ def main() -> int:
     out_dir: Path = (args.output or (repo_root / "dist")).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     icons_out = out_dir / "icons"
+    docs_out = out_dir / "docs"
     packages_out = out_dir / "packages"
 
     # 1. Copy static icons first
@@ -340,6 +500,15 @@ def main() -> int:
             raise ValueError(f"Duplicate plugin id across registry: {item['id']}")
         plugins_by_id[key] = item
 
+    # Stage repo-level docs/<id>.md for JSON-only registry entries (e.g. >100 MB Release-hosted plugins)
+    for item in plugins_by_id.values():
+        if not item.get("readmePath") and not item.get("localizedReadmePaths"):
+            doc_rel, loc_docs = discover_plugin_readmes(None, None, str(item["id"]), repo_root, docs_out)
+            if doc_rel:
+                item["readmePath"] = doc_rel
+            if loc_docs:
+                item["localizedReadmePaths"] = loc_docs
+
     # 3. Auto-scan folder-uploaded .autoplayex packages (zero JSON / zero Release hassle!)
     folder_specs = [
         ("official", "official"),
@@ -357,7 +526,9 @@ def main() -> int:
                 folder_kind=folder_kind,
                 expected_tier=expected_tier,
                 pages_base_url=args.pages_base_url,
+                repo_root=repo_root,
                 icons_out_dir=icons_out,
+                docs_out_dir=docs_out,
                 packages_out_dir=packages_out,
             )
             key = scanned_entry["id"].lower()
