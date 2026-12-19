@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'packages/**'
+      - 'docs/**'
       - 'registry/**'
       - 'assets/icons/**'
       - 'catalog.schema.json'
@@ -31,7 +32,7 @@ jobs:
         run: |
           CHANGED=$(git diff --name-only origin/${{ github.base_ref }}...HEAD)
           echo "$CHANGED"
-          if echo "$CHANGED" | grep -qE '^(registry/official/|packages/official/|packages/official-store/)'; then
+          if echo "$CHANGED" | grep -qE '^(registry/official/|packages/official/|packages/official-store/|docs/com\.autocard\.)'; then
             echo "::error::Community pull requests cannot modify official directories."
             exit 1
           fi

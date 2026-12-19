@@ -5,6 +5,7 @@ on:
     branches: ['main']
     paths:
       - 'packages/**'
+      - 'docs/**'
       - 'registry/**'
       - 'assets/icons/**'
       - 'catalog.schema.json'
