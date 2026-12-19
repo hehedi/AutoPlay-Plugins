@@ -26,7 +26,7 @@
 - **原生模块 C99 头文件**：[autocard_vfi_abi.h](../../Shared/src/extensions/AutoCard.Player.Extensibility/Native/autocard_vfi_abi.h)（视频插帧） · [autocard_venh_abi.h](../../Shared/src/extensions/AutoCard.Player.Extensibility/Native/autocard_venh_abi.h)（视频画面增强）
 - **示例代码**：[examples/README.md](examples/README.md)（包含声明式主题包 `soft-player`、回环读取脚本 `read-current.py`、打包脚本 `build-example.py`、AutoCard 工具箱样例 `toolbox-sample`、Python 多模态服务参考 `multimodal-search-python`）
 
-## 用户速查：怎么安装、更新与安全启动
+## 怎么安装、更新与安全启动
 
 1. **安装 `.autoplayex` 插件**：在 AutoPlay 或 AutoLibrary 打开「设置 → 插件 → 载入插件」，选单个 `.autoplayex` 文件；核对权限并同意后即可启用。非官方签名的社区插件会多弹一次安全确认框，确认来源可信后再装。
 2. **安装 AutoCard 工具箱扩展**：把工具目录（含 `toolbox-manifest.json`）或单 DLL 放到 `<AutoCard安装目录>/tools/toolbox/`，重启 AutoCard 后在工具箱页面出现。
