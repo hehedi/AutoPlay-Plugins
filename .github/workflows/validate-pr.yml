@@ -1,0 +1,49 @@
+name: Validate Plugin PR
+
+on:
+  pull_request:
+    paths:
+      - 'packages/**'
+      - 'registry/**'
+      - 'assets/icons/**'
+      - 'catalog.schema.json'
+      - 'scripts/**'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Reject community edits to official directories
+        if: github.event.pull_request.head.repo.full_name != github.repository
+        run: |
+          CHANGED=$(git diff --name-only origin/${{ github.base_ref }}...HEAD)
+          echo "$CHANGED"
+          if echo "$CHANGED" | grep -qE '^(registry/official/|packages/official/|packages/official-store/)'; then
+            echo "::error::Community pull requests cannot modify official directories."
+            exit 1
+          fi
+
+      - name: Validate full catalog build (including folder packages)
+        run: python3 scripts/build_catalog.py --output _validate_out
+
+      - name: Download and inspect changed JSON registry entries
+        run: |
+          CHANGED=$(git diff --name-only --diff-filter=AM origin/${{ github.base_ref }}...HEAD -- 'registry/**/*.json' || true)
+          if [ -n "$CHANGED" ]; then
+            python3 scripts/validate_pr.py --verify-downloads $CHANGED
+          else
+            echo "No added/modified registry JSON files."
+          fi
