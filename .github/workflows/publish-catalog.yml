@@ -1,0 +1,79 @@
+name: Publish Plugin Catalog to GitHub Pages
+
+on:
+  push:
+    branches: ['main']
+    paths:
+      - 'packages/**'
+      - 'registry/**'
+      - 'assets/icons/**'
+      - 'catalog.schema.json'
+      - 'scripts/**'
+      - 'dist/catalog.v1.json'
+      - 'dist/catalog.v1.sig.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build static catalog and stage folder packages
+        run: |
+          python3 scripts/build_catalog.py --output _site
+          # 仅当仓库内预签名的 dist/catalog.v1.json 与 dist/catalog.v1.sig.json 摘要完全一致
+          # 且与当前聚合的 plugins 内容一致时，一并部署官方签名索引；
+          # 否则部署最新生成的无签名直连目录，绝不附带过期的 sig 文件导致验签失败。
+          python3 - <<'PY'
+          import hashlib, json, shutil
+          from pathlib import Path
+
+          site = Path("_site")
+          dist_cat = Path("dist/catalog.v1.json")
+          dist_sig = Path("dist/catalog.v1.sig.json")
+          if dist_cat.is_file() and dist_sig.is_file():
+              raw_cat = dist_cat.read_bytes()
+              sig = json.loads(dist_sig.read_text(encoding="utf-8"))
+              actual_sha = hashlib.sha256(raw_cat).hexdigest().upper()
+              declared_sha = str(sig.get("catalogSha256", "")).upper()
+              fresh_plugins = json.loads((site / "catalog.v1.json").read_text(encoding="utf-8")).get("plugins")
+              signed_plugins = json.loads(raw_cat.decode("utf-8")).get("plugins")
+              if actual_sha == declared_sha and fresh_plugins == signed_plugins:
+                  shutil.copy2(dist_cat, site / "catalog.v1.json")
+                  shutil.copy2(dist_sig, site / "catalog.v1.sig.json")
+                  print("Deployed locally CNG-signed catalog.v1.json + catalog.v1.sig.json")
+              else:
+                  print("Skipped stale dist/catalog.v1.sig.json (catalog updated after local sign)")
+          PY
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
