@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://autocard.invalid/schemas/toolbox-manifest.schema.json",
+  "title": "AutoCard Toolbox Extension Manifest",
+  "description": "Manifest schema for third-party AutoCard Toolbox extensions placed under tools/toolbox/<extension-dir>/toolbox-manifest.json. Runtime enforces UTF-8 <= 256 KiB, JSON max depth 16, non-reparse-point paths, and rejects official autocard.tools.* prefix hijacking.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "apiMajor",
+    "id",
+    "name",
+    "version",
+    "minimumHostVersion",
+    "entryAssembly"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "apiMajor": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2
+    },
+    "id": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 80,
+      "pattern": "^[a-z0-9]+(?:[.-][a-z0-9]+)+$",
+      "not": {
+        "pattern": "^autocard\\.tools\\."
+      }
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "author": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d{1,4}\\.\\d{1,4}\\.\\d{1,4}$"
+    },
+    "minimumHostVersion": {
+      "type": "string",
+      "pattern": "^\\d{1,4}\\.\\d{1,4}\\.\\d{1,4}$"
+    },
+    "entryAssembly": {
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 240,
+      "pattern": "^(?!/)(?!.*\\.\\.)(?!.*:)[A-Za-z0-9._/-]+\\.dll$"
+    },
+    "entryType": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240
+    },
+    "supportedPlatforms": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": ["windows", "linux", "macos"]
+      }
+    },
+    "permissions": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "files.pick",
+          "process.bundled",
+          "transcode.presets",
+          "transcode.panel",
+          "storage.toolData",
+          "logs.write"
+        ]
+      }
+    },
+    "files": {
+      "type": "object",
+      "maxProperties": 256,
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{64}$"
+      }
+    }
+  }
+}

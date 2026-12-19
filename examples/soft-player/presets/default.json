@@ -1,0 +1,49 @@
+{
+  "name": "Soft Player",
+  "theme": {
+    "light": {
+      "accent": "#86523A",
+      "surface": "#EEEAE3",
+      "panel": "#F4F0E9",
+      "text": "#171511",
+      "secondaryText": "#514B42"
+    },
+    "dark": {
+      "accent": "#E0B78C",
+      "surface": "#24211D",
+      "panel": "#302B25",
+      "text": "#FFF9F0",
+      "secondaryText": "#D0C5B7"
+    },
+    "shellOpacityPercent": 85,
+    "contentOpacityPercent": 88,
+    "cornerRadius": 10,
+    "spacing": 8,
+    "textSize": 14,
+    "font": "default",
+    "followArtworkAccent": true,
+    "icons": {
+      "queue": "M2 2 H5 V5 H2 Z M8 2 H22 V5 H8 Z M2 9 H5 V12 H2 Z M8 9 H22 V12 H8 Z M2 16 H5 V19 H2 Z M8 16 H22 V19 H8 Z"
+    }
+  },
+  "layout": {
+    "toolbar": "top",
+    "transport": "bottom",
+    "information": "right",
+    "sidebar": "left",
+    "music": "cover-left",
+    "animation": "fade",
+    "easing": "cubic-out",
+    "durationMilliseconds": 180
+  },
+  "lyrics": {
+    "fontSize": 28,
+    "lineSpacing": 12,
+    "alignment": "left",
+    "weight": "medium",
+    "inactiveOpacity": 0.5,
+    "animation": "slide",
+    "easing": "cubic-in-out",
+    "durationMilliseconds": 500
+  }
+}

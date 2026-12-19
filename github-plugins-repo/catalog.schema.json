@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hehedi.github.io/AutoPlay-Plugins/catalog.schema.json",
+  "title": "AutoPlay Online Plugin Catalog v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "generatedUtc", "plugins"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "generatedUtc": { "type": "string", "format": "date-time" },
+    "catalogName": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "mirrors": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "catalogUrl"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "catalogUrl": { "type": "string", "pattern": "^https://.+" },
+          "downloadUrlTemplate": { "type": "string", "pattern": "^https://.+(\\{url\\}|\\{path\\}).*" },
+          "region": { "type": "string", "minLength": 1, "maxLength": 32 }
+        }
+      }
+    },
+    "plugins": {
+      "type": "array",
+      "maxItems": 512,
+      "items": { "$ref": "#/$defs/pluginEntry" }
+    }
+  },
+  "$defs": {
+    "localizedMap": {
+      "type": "object",
+      "maxProperties": 32,
+      "propertyNames": { "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,2}$" },
+      "additionalProperties": { "type": "string", "maxLength": 2000 }
+    },
+    "pluginEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "tier", "name", "summary", "author", "releases"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9]+(?:[.-][a-z0-9]+)+$", "maxLength": 80 },
+        "tier": { "enum": ["official", "community"] },
+        "target": { "enum": ["client", "server"], "default": "client" },
+        "category": { "enum": ["playback", "audio", "video", "metadata", "theme", "library-server", "utility"], "default": "utility" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "localizedNames": { "$ref": "#/$defs/localizedMap" },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "localizedSummaries": { "$ref": "#/$defs/localizedMap" },
+        "author": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "license": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "iconPath": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "iconGlyph": { "type": "string", "minLength": 1, "maxLength": 1 },
+        "homepageUrl": { "type": "string", "pattern": "^https://.+" },
+        "repositoryUrl": { "type": "string", "pattern": "^https://.+" },
+        "tags": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "type": "string", "minLength": 1, "maxLength": 32 }
+        },
+        "releases": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": { "$ref": "#/$defs/release" }
+        }
+      }
+    },
+    "release": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "packages"],
+      "properties": {
+        "version": { "type": "string", "pattern": "^[0-9]{1,4}\\.[0-9]{1,4}(?:\\.[0-9]{1,4})?$" },
+        "publishedUtc": { "type": "string", "format": "date-time" },
+        "changelog": { "type": "string", "maxLength": 2000 },
+        "localizedChangelogs": { "$ref": "#/$defs/localizedMap" },
+        "apiMajor": { "type": "integer", "minimum": 1, "maximum": 4, "default": 1 },
+        "minimumHostVersion": { "type": "string", "pattern": "^[0-9]{1,4}\\.[0-9]{1,4}(?:\\.[0-9]{1,4})?$", "default": "1.18.5" },
+        "requiresComponents": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": { "enum": ["autoplay", "autolibrary"] }
+        },
+        "permissions": {
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": { "type": "string" }
+        },
+        "packages": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": { "$ref": "#/$defs/package" }
+        }
+      }
+    },
+    "package": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fileName", "sizeBytes", "sha256", "downloadUrl"],
+      "properties": {
+        "rid": { "enum": ["any", "win-x64", "win-arm64", "linux-x64", "linux-arm64", "osx-arm64", "osx-x64"], "default": "any" },
+        "channels": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": { "enum": ["Desktop", "MicrosoftStore"] }
+        },
+        "fileName": { "type": "string", "pattern": "^[^/\\\\]+\\.autoplayex$", "maxLength": 160 },
+        "sizeBytes": { "type": "integer", "minimum": 22, "maximum": 2147483648 },
+        "sha256": { "type": "string", "pattern": "^[A-Fa-f0-9]{64}$" },
+        "downloadUrl": { "type": "string", "pattern": "^https://.+" },
+        "mirrorUrls": {
+          "type": "array",
+          "maxItems": 8,
+          "items": { "type": "string", "pattern": "^https://.+" }
+        }
+      }
+    }
+  }
+}

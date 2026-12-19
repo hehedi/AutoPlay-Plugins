@@ -1,0 +1,2442 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://autocard.invalid/extensions/v1/package.schema.json",
+  "title": "AutoPlay / AutoLibrary extension package v1, v2, v3 and v4",
+  "$comment": "No network fetch is made by the product. Runtime additionally checks nulls, duplicates, contrast, geometry, hashes, paths, component dependencies and budgets.",
+  "$defs": {
+    "relativePath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\:]+$"
+    },
+    "manifestCommon": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9]+(?:[.-][a-z0-9]+)+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 14,
+          "pattern": "^[0-9]{1,4}\\.[0-9]{1,4}(?:\\.[0-9]{1,4})?$"
+        },
+        "minimumHostVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 14,
+          "pattern": "^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}$"
+        },
+        "requiresComponents": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "autoplay",
+              "autolibrary"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 2,
+          "uniqueItems": true
+        },
+        "defaultPreset": {
+          "$ref": "#/$defs/relativePath",
+          "pattern": "^presets/.+\\.json$"
+        },
+        "files": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 128,
+          "propertyNames": {
+            "$ref": "#/$defs/relativePath"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Fa-f0-9]{64}$"
+          }
+        },
+        "iconGlyph": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1
+        },
+        "iconAsset": {
+          "type": "string",
+          "pattern": "^assets/[^\\\\]+\\.(png|jpg|jpeg)$"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "author",
+        "version",
+        "defaultPreset",
+        "files"
+      ],
+      "if": {
+        "required": [
+          "permissions"
+        ],
+        "properties": {
+          "permissions": {
+            "contains": {
+              "const": "metadata.propose"
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "requiresComponents"
+        ],
+        "properties": {
+          "requiresComponents": {
+            "contains": {
+              "const": "autolibrary"
+            }
+          },
+          "permissions": {
+            "contains": {
+              "const": "session.read"
+            }
+          }
+        }
+      }
+    },
+    "manifest": {
+      "$ref": "#/$defs/manifestCommon",
+      "unevaluatedProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "apiMajor": {
+          "const": 1
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "session.read",
+              "playback.control",
+              "playback.subtitles.read",
+              "playback.audio.read",
+              "playback.video.read",
+              "playback.video.overlay",
+              "playback.audio.dsp",
+              "metadata.propose",
+              "appearance.theme",
+              "appearance.layout",
+              "appearance.lyrics",
+              "tips.append",
+              "ui.panel",
+              "library.sections",
+              "playback.lighting.read"
+            ]
+          },
+          "maxItems": 6,
+          "uniqueItems": true
+        }
+      }
+    },
+    "preset": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "theme": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/theme"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "themeFile": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\:]+$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "layout": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/layout"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "layoutFile": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\:]+$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lyrics": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/lyrics"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "palette": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "accent": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 7,
+          "pattern": "^#[A-Fa-f0-9]{6}$"
+        },
+        "surface": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 7,
+          "pattern": "^#[A-Fa-f0-9]{6}$"
+        },
+        "panel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 7,
+          "pattern": "^#[A-Fa-f0-9]{6}$"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 7,
+          "pattern": "^#[A-Fa-f0-9]{6}$"
+        },
+        "secondaryText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 7,
+          "pattern": "^#[A-Fa-f0-9]{6}$"
+        }
+      }
+    },
+    "theme": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "light": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/palette"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dark": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/palette"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "backgroundAsset": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\:]+$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "backgroundOpacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "shellOpacityPercent": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "contentOpacityPercent": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "shellBlurPercent": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "contentBlurPercent": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "cornerRadius": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 24
+        },
+        "spacing": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 24
+        },
+        "textSize": {
+          "type": "number",
+          "minimum": 10,
+          "maximum": 24
+        },
+        "font": {
+          "type": "string",
+          "enum": [
+            "default",
+            "sans",
+            "mono"
+          ]
+        },
+        "followArtworkAccent": {
+          "type": "boolean"
+        },
+        "fontFamily": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fontWeight": {
+          "type": "string",
+          "enum": [
+            "default",
+            "normal",
+            "medium",
+            "semibold",
+            "bold"
+          ]
+        },
+        "backgroundTheme": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/backgroundTheme"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "transitions": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/transitions"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "thumbnailMask": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/thumbnailMask"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "buttonStyle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/buttonStyle"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "preferredColorScheme": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "light",
+            "dark"
+          ]
+        },
+        "windowChrome": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/windowChrome"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "controlStyle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/controlStyle"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "icons": {
+          "type": "object",
+          "maxProperties": 86,
+          "additionalProperties": false,
+          "properties": {
+            "play": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "pause": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "previous": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "next": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "queue": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "volume": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "mute": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "subtitle": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "settings": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "projection": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "target": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "metadata": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "home": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "files": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "videos": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "photos": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "music": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "albums": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "artists": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "tracks": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "playlists": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "search": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "danmaku": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "audio-dsp": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "cast": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "display-clone": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "fullscreen": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "close": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "back": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "more": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "favorite": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "favorite-outline": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "waveform": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "forward": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "refresh": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "stop": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "add": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "delete": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "edit": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "copy": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "save": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "undo": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "redo": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "menu": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "check": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "filter": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "sort": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "zoom-in": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "zoom-out": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "crop": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "rotate": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "pin": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "link": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "download": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "upload": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "print": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "power": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "help": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "folder-open": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "document": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "sd-card": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "hard-drive": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "optical-drive": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "network": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "usb": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "camera": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "devices": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "toolbox": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "history": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "clock": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "calendar": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "lock": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "shield": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "warning": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "error": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "notification": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "appearance": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "language": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "keyboard": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "plugin": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "shuffle": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "repeat": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "mic": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "view": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "grid": {
+              "$ref": "#/$defs/vectorPath"
+            },
+            "tree": {
+              "$ref": "#/$defs/vectorPath"
+            }
+          }
+        },
+        "iconAssets": {
+          "type": "object",
+          "maxProperties": 86,
+          "additionalProperties": false,
+          "properties": {
+            "play": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "pause": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "previous": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "next": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "queue": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "volume": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "mute": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "subtitle": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "settings": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "projection": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "target": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "metadata": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "home": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "files": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "videos": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "photos": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "music": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "albums": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "artists": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "tracks": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "playlists": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "search": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "danmaku": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "audio-dsp": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "cast": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "display-clone": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "fullscreen": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "close": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "back": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "more": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "favorite": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "favorite-outline": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "waveform": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "forward": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "refresh": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "stop": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "add": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "delete": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "edit": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "copy": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "save": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "undo": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "redo": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "menu": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "check": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "filter": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "sort": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "zoom-in": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "zoom-out": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "crop": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "rotate": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "pin": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "link": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "download": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "upload": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "print": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "power": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "help": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "folder-open": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "document": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "sd-card": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "hard-drive": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "optical-drive": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "network": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "usb": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "camera": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "devices": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "toolbox": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "history": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "clock": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "calendar": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "lock": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "shield": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "warning": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "error": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "notification": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "appearance": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "language": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "keyboard": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "plugin": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "shuffle": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "repeat": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "mic": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "view": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "grid": {
+              "$ref": "#/$defs/imageAssetPath"
+            },
+            "tree": {
+              "$ref": "#/$defs/imageAssetPath"
+            }
+          }
+        }
+      }
+    },
+    "imageAssetPath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^assets/[^\\\\:]+\\.(png|jpg|jpeg)$"
+    },
+    "rgb": {
+      "type": "string",
+      "pattern": "^#[A-Fa-f0-9]{6}$"
+    },
+    "vectorPath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048,
+      "pattern": "^[Mm]"
+    },
+    "backgroundTheme": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "default",
+            "solid",
+            "gradient",
+            "image",
+            "acrylic"
+          ]
+        },
+        "gradientColors": {
+          "anyOf": [
+            {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 5,
+              "items": {
+                "$ref": "#/$defs/rgb"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "gradientAngle": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 360
+        },
+        "tintColor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tintOpacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "cardSurfaceColor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cardBorderColor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "navSelectedColor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "transitions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "style": {
+          "type": "string",
+          "enum": [
+            "default",
+            "none",
+            "fade",
+            "slide",
+            "scale"
+          ]
+        },
+        "durationScale": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2.5
+        },
+        "easing": {
+          "type": "string",
+          "enum": [
+            "linear",
+            "cubic-out",
+            "cubic-in-out",
+            "quintic-out"
+          ]
+        },
+        "staggerMilliseconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 150
+        },
+        "offsetPixels": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 600
+        }
+      }
+    },
+    "thumbnailMask": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "shape": {
+          "type": "string",
+          "enum": [
+            "rounded",
+            "square",
+            "circle",
+            "squircle",
+            "capsule",
+            "cut-corner",
+            "custom-path"
+          ]
+        },
+        "cornerRadius": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 64
+        },
+        "clipPath": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/vectorPath"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "borderColor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "borderThickness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 6
+        }
+      },
+      "if": {
+        "required": [
+          "shape"
+        ],
+        "properties": {
+          "shape": {
+            "const": "custom-path"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "clipPath"
+        ],
+        "properties": {
+          "clipPath": {
+            "$ref": "#/$defs/vectorPath"
+          }
+        }
+      }
+    },
+    "buttonStyle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "variant": {
+          "type": "string",
+          "enum": [
+            "default",
+            "pill",
+            "flat",
+            "outline",
+            "glass",
+            "beveled"
+          ]
+        },
+        "cornerRadius": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 32
+        },
+        "borderThickness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "paddingHorizontal": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 32
+        },
+        "paddingVertical": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "background": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hoverBackground": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pressedBackground": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "checkedBackground": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "borderColor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hoverBorderColor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "foreground": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "gradientColors": {
+          "anyOf": [
+            {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 4,
+              "items": {
+                "$ref": "#/$defs/rgb"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hoverGradientColors": {
+          "anyOf": [
+            {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 4,
+              "items": {
+                "$ref": "#/$defs/rgb"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pressedGradientColors": {
+          "anyOf": [
+            {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 4,
+              "items": {
+                "$ref": "#/$defs/rgb"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "windowChrome": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "titleBarGradientColors": {
+          "anyOf": [
+            {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 5,
+              "items": {
+                "$ref": "#/$defs/rgb"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "titleBarForeground": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "titleBarTextShadowColor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "titleBarHeight": {
+          "type": "number",
+          "minimum": 24,
+          "maximum": 48
+        },
+        "windowBorderColor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "windowBorderThickness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 6
+        },
+        "windowCornerRadius": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 16
+        },
+        "captionButtonStyle": {
+          "type": "string",
+          "enum": [
+            "default",
+            "beveled",
+            "pill",
+            "flat"
+          ]
+        },
+        "captionButtonCornerRadius": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 16
+        },
+        "captionButtonGradientColors": {
+          "anyOf": [
+            {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 4,
+              "items": {
+                "$ref": "#/$defs/rgb"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "captionButtonHoverGradientColors": {
+          "anyOf": [
+            {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 4,
+              "items": {
+                "$ref": "#/$defs/rgb"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "captionButtonBorderColor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "captionButtonForeground": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "closeButtonGradientColors": {
+          "anyOf": [
+            {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 4,
+              "items": {
+                "$ref": "#/$defs/rgb"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "closeButtonHoverGradientColors": {
+          "anyOf": [
+            {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 4,
+              "items": {
+                "$ref": "#/$defs/rgb"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "closeButtonBorderColor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "closeButtonForeground": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "controlStyle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scrollBarWidth": {
+          "type": "number",
+          "minimum": 6,
+          "maximum": 20
+        },
+        "scrollBarAlwaysExpanded": {
+          "type": "boolean"
+        },
+        "scrollBarTrackColor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scrollBarThumbGradientColors": {
+          "anyOf": [
+            {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 4,
+              "items": {
+                "$ref": "#/$defs/rgb"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scrollBarThumbHoverGradientColors": {
+          "anyOf": [
+            {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 4,
+              "items": {
+                "$ref": "#/$defs/rgb"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scrollBarThumbBorderColor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scrollBarArrowColor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sliderTrackColor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sliderTrackHeight": {
+          "type": "number",
+          "minimum": 2,
+          "maximum": 8
+        },
+        "sliderThumbGradientColors": {
+          "anyOf": [
+            {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 4,
+              "items": {
+                "$ref": "#/$defs/rgb"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sliderThumbBorderColor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sliderThumbCornerRadius": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 12
+        },
+        "checkBoxBackground": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "checkBoxBorderColor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "checkMarkColor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "progressGradientColors": {
+          "anyOf": [
+            {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 4,
+              "items": {
+                "$ref": "#/$defs/rgb"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "progressTrackColor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "selectionBackground": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "selectionForeground": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "toolTipBackground": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "toolTipForeground": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "toolTipBorderColor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "menuBackground": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "menuBorderColor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sidebarGradientColors": {
+          "anyOf": [
+            {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 5,
+              "items": {
+                "$ref": "#/$defs/rgb"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sidebarForeground": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "rect": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 1
+        },
+        "height": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 1
+        }
+      }
+    },
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "row",
+            "column",
+            "grid",
+            "slot"
+          ]
+        },
+        "slot": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "toolbar",
+                "information",
+                "sidebar",
+                "transport",
+                "artwork",
+                "lyrics"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/node"
+          },
+          "maxItems": 8
+        }
+      }
+    },
+    "layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "toolbar": {
+          "type": "string",
+          "enum": [
+            "top",
+            "bottom"
+          ]
+        },
+        "information": {
+          "type": "string",
+          "enum": [
+            "left",
+            "right",
+            "hidden"
+          ]
+        },
+        "sidebar": {
+          "type": "string",
+          "enum": [
+            "left",
+            "right"
+          ]
+        },
+        "sidebarCollapsed": {
+          "type": "boolean"
+        },
+        "transport": {
+          "type": "string",
+          "enum": [
+            "top",
+            "bottom"
+          ]
+        },
+        "music": {
+          "type": "string",
+          "enum": [
+            "cover-left",
+            "lyrics-left",
+            "stacked",
+            "custom"
+          ]
+        },
+        "cover": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rect"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lyrics": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rect"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "composition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/node"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "animation": {
+          "type": "string",
+          "enum": [
+            "none",
+            "fade",
+            "slide"
+          ]
+        },
+        "easing": {
+          "type": "string",
+          "enum": [
+            "linear",
+            "cubic-out",
+            "cubic-in-out"
+          ]
+        },
+        "durationMilliseconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 800
+        }
+      }
+    },
+    "lyrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fontSize": {
+          "type": "number",
+          "minimum": 12,
+          "maximum": 64
+        },
+        "lineSpacing": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 30
+        },
+        "weight": {
+          "type": "string",
+          "enum": [
+            "normal",
+            "medium",
+            "bold"
+          ]
+        },
+        "alignment": {
+          "type": "string",
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ]
+        },
+        "inactiveOpacity": {
+          "type": "number",
+          "minimum": 0.25,
+          "maximum": 1
+        },
+        "animation": {
+          "type": "string",
+          "enum": [
+            "none",
+            "fade",
+            "slide",
+            "karaoke"
+          ]
+        },
+        "easing": {
+          "type": "string",
+          "enum": [
+            "linear",
+            "cubic-out",
+            "cubic-in-out"
+          ]
+        },
+        "durationMilliseconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 800
+        }
+      }
+    },
+    "scriptManifest": {
+      "$ref": "#/$defs/manifestCommon",
+      "unevaluatedProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": 2
+        },
+        "apiMajor": {
+          "const": 2
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "metadata.online",
+              "network.request",
+              "storage.plugin",
+              "session.read",
+              "metadata.propose",
+              "appearance.theme",
+              "appearance.layout",
+              "appearance.lyrics",
+              "tips.append",
+              "ui.panel",
+              "library.sections"
+            ]
+          },
+          "maxItems": 9,
+          "uniqueItems": true,
+          "allOf": [
+            {
+              "contains": {
+                "const": "metadata.online"
+              }
+            },
+            {
+              "contains": {
+                "const": "network.request"
+              }
+            },
+            {
+              "contains": {
+                "const": "storage.plugin"
+              }
+            }
+          ]
+        },
+        "script": {
+          "$ref": "#/$defs/script"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "apiMajor",
+        "permissions",
+        "script"
+      ],
+      "if": {
+        "properties": {
+          "id": {
+            "const": "com.autocard.online-metadata"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "script": {
+            "properties": {
+              "videoSubtitleSources": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      }
+    },
+    "script": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entryPoint",
+        "modules",
+        "network",
+        "musicSources",
+        "lyricsSources",
+        "filmSources",
+        "credentials",
+        "credits"
+      ],
+      "properties": {
+        "entryPoint": {
+          "type": "string",
+          "pattern": "^scripts/.+\\.js$"
+        },
+        "modules": {
+          "type": "array",
+          "maxItems": 24,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^scripts/.+\\.js$"
+          }
+        },
+        "network": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 48,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "host"
+            ],
+            "properties": {
+              "host": {
+                "type": "string"
+              },
+              "userAgent": {
+                "type": "string",
+                "maxLength": 256
+              },
+              "minimumIntervalMilliseconds": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 60000
+              },
+              "maximumConcurrency": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4
+              }
+            }
+          }
+        },
+        "credentials": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "label",
+              "host"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "host": {
+                "type": "string"
+              },
+              "mode": {
+                "enum": [
+                  "query",
+                  "bearer",
+                  "api-key-or-bearer"
+                ]
+              },
+              "queryParameter": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "credits": {
+          "type": "array",
+          "maxItems": 24,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "provider",
+              "notice"
+            ],
+            "properties": {
+              "provider": {
+                "type": "string"
+              },
+              "notice": {
+                "type": "string"
+              },
+              "logoAsset": {
+                "type": "string"
+              },
+              "website": {
+                "type": "string",
+                "format": "uri",
+                "pattern": "^https://"
+              },
+              "termsUrl": {
+                "type": "string",
+                "format": "uri",
+                "pattern": "^https://"
+              }
+            }
+          }
+        },
+        "musicSources": {
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "lyricsSources": {
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "filmSources": {
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "videoSubtitleSources": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "thesubtitledb",
+                  "subdl",
+                  "opensubtitles"
+                ]
+              },
+              "maxItems": 3,
+              "uniqueItems": true
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "serverManifest": {
+      "$ref": "#/$defs/manifestCommon",
+      "unevaluatedProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": 3
+        },
+        "apiMajor": {
+          "const": 3
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "library.multimodal_search",
+              "library.terminal.server",
+              "storage.plugin"
+            ]
+          },
+          "maxItems": 6,
+          "uniqueItems": true,
+          "contains": {
+            "const": "library.terminal.server"
+          }
+        },
+        "requiresComponents": {
+          "contains": {
+            "const": "autolibrary"
+          }
+        },
+        "serverModule": {
+          "$ref": "#/$defs/serverModule"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "apiMajor",
+        "requiresComponents",
+        "permissions",
+        "serverModule"
+      ]
+    },
+    "serverModule": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "assembly": {
+          "$ref": "#/$defs/relativePath",
+          "pattern": "^modules/.+\\.dll$"
+        },
+        "entryType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "^[^\\s\\u0000-\\u001F\\u007F-\\u009F]+$"
+        },
+        "protocol": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40,
+              "pattern": "^[^\\s\\u0000-\\u001F\\u007F-\\u009F]+$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "assembly",
+        "entryType"
+      ]
+    },
+    "playerManifest": {
+      "$ref": "#/$defs/manifestCommon",
+      "unevaluatedProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": 4
+        },
+        "apiMajor": {
+          "const": 4
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "playback.audio.object_output",
+              "playback.lighting.read",
+              "playback.video.frame_interpolation",
+              "playback.video.enhancement",
+              "ui.panel",
+              "storage.plugin"
+            ]
+          },
+          "maxItems": 6,
+          "uniqueItems": true
+        },
+        "requiresComponents": {
+          "contains": {
+            "const": "autoplay"
+          }
+        },
+        "playerModule": {
+          "$ref": "#/$defs/playerModule"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "apiMajor",
+        "requiresComponents",
+        "permissions",
+        "playerModule"
+      ]
+    },
+    "playerModule": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "assembly": {
+          "$ref": "#/$defs/relativePath",
+          "pattern": "^modules/.+\\.dll$"
+        },
+        "entryType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "^[^\\s\\u0000-\\u001F\\u007F-\\u009F]+$"
+        },
+        "capability": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "object-audio-sink",
+                "ambient-lighting-sink",
+                "video-frame-interpolator",
+                "video-frame-enhancer"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "supportedPlatforms": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "windows",
+                  "linux",
+                  "macos",
+                  "android"
+                ]
+              },
+              "minItems": 1,
+              "maxItems": 4,
+              "uniqueItems": true
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "assembly",
+        "entryType"
+      ]
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/manifest"
+    },
+    {
+      "$ref": "#/$defs/scriptManifest"
+    },
+    {
+      "$ref": "#/$defs/serverManifest"
+    },
+    {
+      "$ref": "#/$defs/playerManifest"
+    }
+  ]
+}

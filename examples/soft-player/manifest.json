@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "apiMajor": 1,
+  "id": "org.example.soft-player",
+  "name": "Soft Player",
+  "author": "AutoPlay API Example",
+  "version": "1.0.0",
+  "minimumHostVersion": "1.18.5",
+  "requiresComponents": ["autoplay"],
+  "permissions": ["appearance.theme", "appearance.layout", "appearance.lyrics"],
+  "defaultPreset": "presets/default.json",
+  "files": {}
+}

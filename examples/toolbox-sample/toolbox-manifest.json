@@ -1,0 +1,14 @@
+{
+  "$schema": "../../toolbox-manifest.schema.json",
+  "schemaVersion": 1,
+  "apiMajor": 2,
+  "id": "org.example.media-audit",
+  "name": "Media Audit Sample",
+  "author": "Example Developer",
+  "version": "1.0.0",
+  "minimumHostVersion": "1.18.5",
+  "entryAssembly": "Example.MediaAudit.dll",
+  "entryType": "Example.MediaAudit.MediaAuditTool",
+  "supportedPlatforms": ["windows", "linux"],
+  "permissions": ["files.pick", "process.bundled", "storage.toolData", "logs.write"]
+}

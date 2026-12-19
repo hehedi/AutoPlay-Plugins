@@ -1,0 +1,1204 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "AutoPlay / AutoLibrary restricted extension API",
+    "version": "1.2.0",
+    "description": "Loopback only (127.0.0.1), no CORS, rejects non-loopback Host and browser Origin. No AutoCard API, source paths, credentials or internal objects. Explicitly approved per-extension Bearer token on an ephemeral port. Default POST body cap is 64 KiB (/v1/playback/overlay up to 512 KiB; /v1/library/sections/{sectionId}/items up to 2 MiB; DSP/metadata/appearance/tips up to 32 KiB). POST X-Operation-Id values are deduplicated for 120 seconds (32 active per extension, 256 global); metadata acceptance is review queue admission, not a direct library write."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:{port}",
+      "variables": {
+        "port": {
+          "default": "49152",
+          "description": "Use the actual ephemeral port shown in plugin settings."
+        }
+      }
+    }
+  ],
+  "security": [
+    {
+      "ExtensionBearer": []
+    }
+  ],
+  "paths": {
+    "/v1/capabilities": {
+      "get": {
+        "operationId": "getCapabilities",
+        "summary": "Approved permissions and current context",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Capabilities"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid content"
+          },
+          "401": {
+            "description": "Invalid or revoked token"
+          },
+          "403": {
+            "description": "Permission denied"
+          },
+          "408": {
+            "description": "Request deadline"
+          },
+          "409": {
+            "description": "Context, revision or operation conflict"
+          },
+          "429": {
+            "description": "Rate or count budget"
+          }
+        }
+      }
+    },
+    "/v1/session": {
+      "get": {
+        "operationId": "getSession",
+        "summary": "Current redacted session; editorial fields only with metadata.propose",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid content"
+          },
+          "401": {
+            "description": "Invalid or revoked token"
+          },
+          "403": {
+            "description": "Permission denied"
+          },
+          "408": {
+            "description": "Request deadline"
+          },
+          "409": {
+            "description": "Context, revision or operation conflict"
+          },
+          "429": {
+            "description": "Rate or count budget"
+          }
+        }
+      }
+    },
+    "/v1/playback/lyrics": {
+      "get": {
+        "operationId": "readLyrics",
+        "summary": "Read lyric timeline and playback clock (session.read + playback.subtitles.read)",
+        "responses": {
+          "200": {
+            "description": "Session snapshot; times in seconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sessionToken": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "$ref": "#/components/schemas/LyricPlayback"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid page"
+          },
+          "401": {
+            "description": "Invalid token"
+          },
+          "403": {
+            "description": "Permission denied"
+          },
+          "409": {
+            "description": "Media changed"
+          },
+          "429": {
+            "description": "Rate budget"
+          }
+        }
+      }
+    },
+    "/v1/playback/lyrics/current": {
+      "get": {
+        "operationId": "readCurrentLyric",
+        "summary": "Read lyric timeline and playback clock (session.read + playback.subtitles.read)",
+        "responses": {
+          "200": {
+            "description": "Session snapshot; times in seconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sessionToken": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "$ref": "#/components/schemas/LyricPlayback"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid page"
+          },
+          "401": {
+            "description": "Invalid token"
+          },
+          "403": {
+            "description": "Permission denied"
+          },
+          "409": {
+            "description": "Media changed"
+          },
+          "429": {
+            "description": "Rate budget"
+          }
+        }
+      }
+    },
+    "/v1/playback/lyrics/page/{page}": {
+      "get": {
+        "operationId": "readLyricPage",
+        "summary": "Read lyric timeline and playback clock (session.read + playback.subtitles.read)",
+        "responses": {
+          "200": {
+            "description": "Session snapshot; times in seconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sessionToken": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "$ref": "#/components/schemas/LyricPlayback"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid page"
+          },
+          "401": {
+            "description": "Invalid token"
+          },
+          "403": {
+            "description": "Permission denied"
+          },
+          "409": {
+            "description": "Media changed"
+          },
+          "429": {
+            "description": "Rate budget"
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20000
+            }
+          }
+        ]
+      }
+    },
+    "/v1/playback/subtitles": {
+      "get": {
+        "operationId": "readPlaybackSubtitles",
+        "summary": "Current text cues or bitmap track metadata (playback.subtitles.read)",
+        "responses": {"200": {"description": "Current track and bounded cues"}, "401": {"description": "Invalid token"}, "403": {"description": "Permission denied"}, "404": {"description": "No active track"}, "408": {"description": "Deadline"}, "409": {"description": "Context changed or read failed"}, "429": {"description": "Rate budget"}}
+      }
+    },
+    "/v1/playback/audio": {
+      "get": {
+        "operationId": "readPlaybackAudio",
+        "summary": "Bounded PCM from the current position (playback.audio.read)",
+        "responses": {"200": {"description": "Position, sample format, and up to 512 KiB of base64 PCM"}, "401": {"description": "Invalid token"}, "403": {"description": "Permission denied"}, "404": {"description": "No available audio"}, "408": {"description": "Deadline"}, "409": {"description": "Context changed or read failed"}, "429": {"description": "Rate budget"}}
+      }
+    },
+    "/v1/playback/audio/dsp": {
+      "get": {
+        "operationId": "readAudioDspState",
+        "summary": "Read DSP configuration and output state (playback.audio.dsp or playback.audio.read)",
+        "responses": {
+          "200": {"description": "Current DSP state", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AudioDspState"}}}},
+          "401": {"description": "Invalid token"},
+          "403": {"description": "Permission denied"},
+          "429": {"description": "Rate budget"}
+        }
+      },
+      "post": {
+        "operationId": "applyAudioDspProfile",
+        "summary": "Apply a DSP profile (playback.audio.dsp)",
+        "parameters": [{"name": "X-Operation-Id", "in": "header", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "requestBody": {"required": true, "description": "Up to 32 KiB of JSON", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AudioDspProfile"}}}},
+        "responses": {
+          "200": {"description": "Profile accepted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OperationResult"}}}},
+          "400": {"description": "Invalid operation ID or profile"},
+          "401": {"description": "Invalid token"},
+          "403": {"description": "Permission denied"},
+          "408": {"description": "Deadline"},
+          "409": {"description": "Context changed, operation ID conflict, or profile could not be applied"},
+          "429": {"description": "Rate budget"}
+        }
+      }
+    },
+    "/v1/playback/video": {
+      "get": {
+        "operationId": "readPlaybackVideo",
+        "summary": "Current video track information (playback.video.read)",
+        "responses": {"200": {"description": "Current video dimensions, frame rate, duration, and known colour information"}, "401": {"description": "Invalid token"}, "403": {"description": "Permission denied"}, "404": {"description": "No active video"}, "408": {"description": "Deadline"}, "409": {"description": "Context changed or read failed"}, "429": {"description": "Rate budget"}}
+      }
+    },
+    "/v1/playback/lighting": {
+      "get": {
+        "operationId": "readAmbientLighting",
+        "summary": "Read latest video edge ambient lighting snapshot (playback.lighting.read)",
+        "responses": {
+          "200": {"description": "Latest edge ambient lighting frame (12 top/bottom zones, 7 left/right zones)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AmbientLightingFrame"}}}},
+          "401": {"description": "Invalid token"},
+          "403": {"description": "Permission denied"},
+          "429": {"description": "Rate budget"}
+        }
+      }
+    },
+    "/v1/playback/lighting/stream": {
+      "get": {
+        "operationId": "streamAmbientLighting",
+        "summary": "Subscribe to real-time edge ambient lighting Server-Sent Events stream (playback.lighting.read, max 15 fps)",
+        "responses": {
+          "200": {"description": "SSE stream (event: lighting) emitting AmbientLightingFrame JSON payloads with 15s keepalive comments and 5s write timeout", "content": {"text/event-stream": {"schema": {"type": "string"}}}},
+          "401": {"description": "Invalid token"},
+          "403": {"description": "Permission denied"},
+          "429": {"description": "Rate budget"}
+        }
+      }
+    },
+    "/v1/playback/overlay": {
+      "post": {
+        "operationId": "writeVideoOverlay",
+        "summary": "Submit bounded timed text for the current local video (playback.video.overlay)",
+        "parameters": [{"name": "X-Operation-Id", "in": "header", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {
+          "type": "object", "additionalProperties": false, "required": ["sessionToken", "replace", "cues"],
+          "properties": {
+            "sessionToken": {"type": "string"}, "replace": {"type": "boolean"},
+            "cues": {"type": "array", "maxItems": 2048, "description": "In start-time order. Each HTTP body is limited to 512 KiB. Up to 50000 cues per session.", "items": {
+              "type": "object", "additionalProperties": false,
+              "required": ["start", "end", "text", "rgb", "fromX", "toX", "y", "opacity", "fontSize"],
+              "properties": {
+                "start": {"type": "number", "minimum": 0, "maximum": 86400}, "end": {"type": "number"},
+                "text": {"type": "string", "minLength": 1, "maxLength": 256}, "rgb": {"type": "integer", "minimum": 0, "maximum": 16777215},
+                "fromX": {"type": "number", "minimum": 0, "maximum": 1}, "toX": {"type": "number", "minimum": 0, "maximum": 1},
+                "y": {"type": "number", "minimum": 0, "maximum": 1}, "opacity": {"type": "number", "minimum": 0.1, "maximum": 1},
+                "fontSize": {"type": "number", "minimum": 12, "maximum": 48},
+                "mode": {"enum": ["scroll", "top", "bottom", "reverse"], "default": "scroll"},
+                "bold": {"type": "boolean", "default": false},
+                "outlineRgb": {"type": "integer", "minimum": 0, "maximum": 16777215, "default": 0}
+              }
+            }}
+          }
+        }}}},
+        "responses": {"200": {"description": "Overlay batch applied"}, "400": {"description": "Invalid batch"}, "401": {"description": "Invalid token"}, "403": {"description": "Permission denied"}, "408": {"description": "Deadline"}, "409": {"description": "Changed context, conflicting owner or unsupported playback"}, "429": {"description": "Rate budget"}}
+      }
+    },
+    "/v1/commands": {
+      "post": {
+        "operationId": "executeCommand",
+        "summary": "Bounded current session playback command",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid content"
+          },
+          "401": {
+            "description": "Invalid or revoked token"
+          },
+          "403": {
+            "description": "Permission denied"
+          },
+          "408": {
+            "description": "Request deadline"
+          },
+          "409": {
+            "description": "Context, revision or operation conflict"
+          },
+          "429": {
+            "description": "Rate or count budget"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Operation-Id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/metadata/proposals": {
+      "post": {
+        "operationId": "proposeMetadata",
+        "summary": "Queue current-item editorial proposal for field review",
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid content"
+          },
+          "401": {
+            "description": "Invalid or revoked token"
+          },
+          "403": {
+            "description": "Permission denied"
+          },
+          "408": {
+            "description": "Request deadline"
+          },
+          "409": {
+            "description": "Context, revision or operation conflict"
+          },
+          "429": {
+            "description": "Rate or count budget"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Operation-Id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MetadataProposal"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/appearance": {
+      "post": {
+        "operationId": "setOwnAppearance",
+        "summary": "Select own installed preset and separate user override",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid content"
+          },
+          "401": {
+            "description": "Invalid or revoked token"
+          },
+          "403": {
+            "description": "Permission denied"
+          },
+          "408": {
+            "description": "Request deadline"
+          },
+          "409": {
+            "description": "Context, revision or operation conflict"
+          },
+          "429": {
+            "description": "Rate or count budget"
+          },
+          "202": {
+            "description": "Staged until safe point",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationResult"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Operation-Id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppearanceRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/operations/{operationId}": {
+      "get": {
+        "operationId": "getOwnOperation",
+        "summary": "Current extension's recent proposal outcome",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid content"
+          },
+          "401": {
+            "description": "Invalid or revoked token"
+          },
+          "403": {
+            "description": "Permission denied"
+          },
+          "408": {
+            "description": "Request deadline"
+          },
+          "409": {
+            "description": "Context, revision or operation conflict"
+          },
+          "429": {
+            "description": "Rate or count budget"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "operationId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/tips": {
+      "post": {
+        "parameters": [
+          {
+            "name": "X-Operation-Id", "in": "header", "required": true, "schema": {"type":"string","format":"uuid"}
+          }
+        ],
+        "operationId": "appendTips",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "product": {
+                    "type": "string",
+                    "enum": [
+                      "autoplay",
+                      "autolibrary"
+                    ]
+                  },
+                  "texts": {
+                    "maxItems": 32,
+                    "items": {
+                      "maxLength": 2048,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "type": "array",
+                    "minItems": 1
+                  },
+                  "language": {
+                    "pattern": "^[A-Za-z0-9-]+$",
+                    "maxLength": 20,
+                    "minLength": 2,
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "product",
+                  "language",
+                  "texts"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Added or already present"
+          },
+          "409": {
+            "description": "Host unavailable or operation conflict"
+          },
+          "400": {
+            "description": "Invalid or oversized text"
+          },
+          "403": {
+            "description": "Permission denied"
+          }
+        },
+        "summary": "Append daily tip text; requires tips.append; next refresh slot"
+      }
+    },
+    "/v1/library/sections": {
+      "get": {
+        "operationId": "readOwnLibrarySections",
+        "summary": "List custom library sections and thumbnail badges registered by this extension (library.sections)",
+        "responses": {
+          "200": {"description": "Registered sections and thumbnail badge definitions"},
+          "401": {"description": "Invalid token"},
+          "403": {"description": "Permission denied"},
+          "429": {"description": "Rate budget"}
+        }
+      }
+    },
+    "/v1/library/sections/{sectionId}/items": {
+      "post": {
+        "operationId": "replaceSectionCatalogItems",
+        "summary": "Replace remote/hybrid catalog items for a section owned by this extension (library.sections, up to 2000 items / 2 MiB JSON)",
+        "parameters": [
+          {"name": "sectionId", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,47}$"}},
+          {"name": "X-Operation-Id", "in": "header", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Up to 2 MiB JSON array of at most 2000 validated remote catalog items. PlaybackUri/ThumbnailUri only allow https:// or private LAN http://.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "maxItems": 2000,
+                "items": {"$ref": "#/components/schemas/LibraryCatalogItem"}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "Catalog items updated", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OperationResult"}}}},
+          "400": {"description": "Invalid section ID or item contract/URI rejected"},
+          "401": {"description": "Invalid token"},
+          "403": {"description": "Permission denied"},
+          "404": {"description": "Section not registered by this extension"},
+          "409": {"description": "Operation ID reused with different body"},
+          "429": {"description": "Rate or deduplication budget"}
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "ExtensionBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Approved current-window per-extension token, not a library password."
+      }
+    },
+    "schemas": {
+      "LyricPlayback": {
+        "type": "object",
+        "properties": {
+          "positionSeconds": {
+            "type": "number"
+          },
+          "rate": {
+            "type": "number"
+          },
+          "clipStartSeconds": {
+            "type": "number"
+          },
+          "delaySeconds": {
+            "type": "number"
+          },
+          "wordProgress": {
+            "type": "number"
+          },
+          "currentLine": {
+            "type": "integer"
+          },
+          "currentWord": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "pageSize": {
+            "type": "integer"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "artist": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lyricId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "durationSeconds": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "playing": {
+            "type": "boolean"
+          },
+          "lines": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "integer"
+                },
+                "start": {
+                  "type": "number"
+                },
+                "end": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "text": {
+                  "type": "string"
+                },
+                "translation": {
+                  "type": "string"
+                },
+                "truncated": {
+                  "type": "boolean"
+                },
+                "words": {
+                  "type": "array",
+                  "maxItems": 128,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "from": {
+                        "type": "integer"
+                      },
+                      "length": {
+                        "type": "integer"
+                      },
+                      "start": {
+                        "type": "number"
+                      },
+                      "end": {
+                        "type": "number"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "SpectralMixer": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {"type": "boolean", "default": false},
+          "fftSize": {"enum": [1024, 2048], "default": 2048},
+          "components": {
+            "type": "object",
+            "maxProperties": 16,
+            "description": "Allowed keys: drums, bass, guitar, piano, strings, vocals, other (plus legacy aliases percussive, low-harmonic, plucked, keys, orchestra, center-vocal, residual).",
+            "additionalProperties": {"type": "number", "minimum": 0, "maximum": 2}
+          }
+        }
+      },
+      "AudioDspProfile": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sessionToken": {"type": ["string", "null"], "description": "A nonempty token binds the request to the current session."},
+          "enabled": {"type": "boolean", "default": true},
+          "bypass": {"type": "boolean", "default": false},
+          "equalizerEnabled": {"type": "boolean", "default": true},
+          "effectsChainEnabled": {"type": "boolean", "default": true},
+          "sampleConversionEnabled": {"type": "boolean", "default": true},
+          "advancedEnabled": {"type": "boolean", "default": true},
+          "preampDb": {"type": "number", "minimum": -18, "maximum": 12},
+          "equalizer15Db": {"type": "array", "minItems": 15, "maxItems": 15, "items": {"type": "number", "minimum": -15, "maximum": 15}},
+          "equalizer31Db": {"anyOf": [{"type": "array", "minItems": 31, "maxItems": 31, "items": {"type": "number", "minimum": -15, "maximum": 15}}, {"type": "null"}]},
+          "equalizerPerChannel": {"type": "boolean", "default": false},
+          "perChannelEqualizer31Db": {
+            "anyOf": [
+              {
+                "type": "array",
+                "maxItems": 8,
+                "items": {"anyOf": [{"type": "array", "minItems": 31, "maxItems": 31, "items": {"type": "number", "minimum": -15, "maximum": 15}}, {"type": "null"}]}
+              },
+              {"type": "null"}
+            ]
+          },
+          "equalizerQ": {"type": "number", "minimum": 0.3, "maximum": 8},
+          "highPassHz": {"type": ["number", "null"], "minimum": 20, "maximum": 20000},
+          "lowPassHz": {"type": ["number", "null"], "minimum": 20, "maximum": 20000, "description": "Must exceed highPassHz when both filters are set."},
+          "highPassSlopeOrder": {"enum": [2, 4], "default": 2},
+          "lowPassSlopeOrder": {"enum": [2, 4], "default": 2},
+          "lowShelfDb": {"type": "number", "minimum": -12, "maximum": 12},
+          "highShelfDb": {"type": "number", "minimum": -12, "maximum": 12},
+          "saturation": {"type": "number", "minimum": 0, "maximum": 1},
+          "bitCrush": {"type": "number", "minimum": 0, "maximum": 1},
+          "wowFlutter": {"type": "number", "minimum": 0, "maximum": 1},
+          "vinylNoise": {"type": "number", "minimum": 0, "maximum": 1},
+          "stereoWidth": {"type": "number", "minimum": 0, "maximum": 2},
+          "compressorAmount": {"type": "number", "minimum": 0, "maximum": 1},
+          "reverbMix": {"type": "number", "minimum": 0, "maximum": 0.8},
+          "reverbDecaySeconds": {"type": "number", "minimum": 0.1, "maximum": 6},
+          "reverbDamping": {"type": "number", "minimum": 0, "maximum": 1},
+          "reverbPreDelayMs": {"type": "number", "minimum": 0, "maximum": 100},
+          "pitchSemitones": {"type": "number", "minimum": -12, "maximum": 12},
+          "spectralMixer": {"anyOf": [{"$ref": "#/components/schemas/SpectralMixer"}, {"type": "null"}]},
+          "resampleMode": {"enum": ["off", "compatibility", "upsample", "downsample", "fixed", "max_pcm", "max_pcm_power2", "dsd", "custom"]},
+          "targetSampleRate": {"oneOf": [{"const": 0}, {"type": "integer", "minimum": 8000, "maximum": 768000}]},
+          "customSampleRates": {"anyOf": [{"type": "object", "maxProperties": 24, "additionalProperties": {"type": "string", "maxLength": 24}}, {"type": "null"}]},
+          "resampleFilter": {"enum": ["precise_linear", "precise_minimum", "smooth_linear", "smooth_minimum"]},
+          "pcmToDsdEnabled": {"type": "boolean", "default": false},
+          "dsdTargetRate": {"enum": ["dsd64", "dsd128", "dsd256", "dsd512"]},
+          "dsdModulatorOrder": {"enum": [5, 7]},
+          "dsdModulatorType": {"enum": ["5th", "5th_clans", "7th", "7th_clans"]},
+          "sdmGainDb": {"type": "number", "minimum": -6, "maximum": 0},
+          "parallelSigmaDelta": {"type": "boolean", "default": true},
+          "nativeDsdProcessing": {"type": "boolean", "default": true},
+          "dsdToPcmFilter": {"enum": ["recommended_30k", "24k", "30k", "50k"]},
+          "dsdToPcmGainDb": {"type": "number", "minimum": 0, "maximum": 6}
+        }
+      },
+      "AmbientRgb": {
+        "type": "object",
+        "required": ["r", "g", "b"],
+        "properties": {
+          "r": {"type": "integer", "minimum": 0, "maximum": 255},
+          "g": {"type": "integer", "minimum": 0, "maximum": 255},
+          "b": {"type": "integer", "minimum": 0, "maximum": 255}
+        }
+      },
+      "AmbientLightingFrame": {
+        "type": "object",
+        "properties": {
+          "sequence": {"type": "integer"},
+          "timestampMs": {"type": "integer"},
+          "active": {"type": "boolean"},
+          "fullscreen": {"type": "boolean"},
+          "playing": {"type": "boolean"},
+          "hdr": {"type": "boolean"},
+          "videoWidth": {"type": "integer"},
+          "videoHeight": {"type": "integer"},
+          "videoRect": {
+            "type": "object",
+            "properties": {
+              "x": {"type": "number"},
+              "y": {"type": "number"},
+              "width": {"type": "number"},
+              "height": {"type": "number"}
+            }
+          },
+          "dominant": {"$ref": "#/components/schemas/AmbientRgb"},
+          "averageLuminance": {"type": "number"},
+          "top": {"type": "array", "items": {"$ref": "#/components/schemas/AmbientRgb"}},
+          "right": {"type": "array", "items": {"$ref": "#/components/schemas/AmbientRgb"}},
+          "bottom": {"type": "array", "items": {"$ref": "#/components/schemas/AmbientRgb"}},
+          "left": {"type": "array", "items": {"$ref": "#/components/schemas/AmbientRgb"}}
+        }
+      },
+      "LibraryCatalogItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["externalId", "title"],
+        "properties": {
+          "externalId": {"type": "string", "minLength": 1, "maxLength": 120},
+          "title": {"type": "string", "minLength": 1, "maxLength": 200},
+          "subtitle": {"type": ["string", "null"], "maxLength": 200},
+          "detail": {"type": ["string", "null"], "maxLength": 240},
+          "mediaType": {"enum": ["video", "audio", "photo", "other"], "default": "other"},
+          "playbackUri": {"type": ["string", "null"], "maxLength": 1024, "description": "Must be https:// or explicit private LAN http://; rejects file://, UNC, loopback, link-local, userinfo and FFmpeg pseudo-protocols."},
+          "thumbnailUri": {"type": ["string", "null"], "maxLength": 1024, "description": "Must be https:// or explicit private LAN http://; rejects file://, UNC, loopback, link-local, userinfo and FFmpeg pseudo-protocols."},
+          "groupKey": {"type": ["string", "null"], "maxLength": 120},
+          "sourceProvider": {"type": ["string", "null"], "maxLength": 60},
+          "durationSeconds": {"type": "number", "minimum": 0, "maximum": 2592000},
+          "sizeBytes": {"type": "integer", "minimum": 0},
+          "addedUtc": {"type": ["string", "null"], "format": "date-time"},
+          "isDirectory": {"type": "boolean", "default": false},
+          "metadata": {"anyOf": [{"type": "object", "maxProperties": 16, "additionalProperties": {"type": "string", "maxLength": 200}}, {"type": "null"}]}
+        }
+      },
+      "AudioDspState": {
+        "type": "object",
+        "properties": {
+          "active": {"type": "boolean"},
+          "ownerExtensionId": {"type": ["string", "null"]},
+          "inputSampleRate": {"type": "integer"},
+          "outputSampleRate": {"type": "integer"},
+          "pcmToDsdActive": {"type": "boolean"},
+          "dsdFormat": {"type": "string"},
+          "resampleActive": {"type": "boolean", "description": "The decoder and the active PCM device agree on the requested rate and samples have been delivered."},
+          "statusCode": {"type": "string", "description": "Status of the accepted profile on the current playback route."},
+          "profile": {"anyOf": [{"$ref": "#/components/schemas/AudioDspProfile"}, {"type": "null"}]}
+        }
+      },
+      "OperationResult": {
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "string"
+          },
+          "operationId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "accepted",
+          "code"
+        ]
+      },
+      "Session": {
+        "type": "object",
+        "properties": {
+          "sessionToken": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 128
+          },
+          "product": {
+            "enum": [
+              "autoplay",
+              "autolibrary"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "artist": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "album": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "none",
+              "audio",
+              "video",
+              "photo"
+            ]
+          },
+          "playing": {
+            "type": "boolean"
+          },
+          "positionSeconds": {
+            "type": "number",
+            "minimum": 0
+          },
+          "durationSeconds": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "volume": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "format": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "metadataVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "metadataKind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "commands": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "play",
+                "pause",
+                "seek",
+                "volume",
+                "previous",
+                "next"
+              ]
+            }
+          }
+        },
+        "required": [
+          "sessionToken",
+          "product",
+          "kind",
+          "playing",
+          "positionSeconds",
+          "volume",
+          "commands"
+        ]
+      },
+      "Capabilities": {
+        "type": "object",
+        "properties": {
+          "apiMajor": {
+            "const": 1
+          },
+          "apiMinor": {
+            "type": "integer",
+            "minimum": 2
+          },
+          "hostVersion": {
+            "type": "string"
+          },
+          "dolbyMftOutputAvailable": {
+            "type": "boolean"
+          },
+          "dolbyMftOutputs": {
+            "type": ["object", "null"],
+            "properties": {
+              "ac3Spdif": {"type": "boolean"},
+              "eac3Hdmi": {"type": "boolean"}
+            }
+          },
+          "ambientLighting": {
+            "type": "object",
+            "properties": {
+              "snapshot": {"type": "string"},
+              "stream": {"type": "string"},
+              "permission": {"type": "string"},
+              "zones": {
+                "type": "object",
+                "properties": {
+                  "top": {"type": "integer"},
+                  "right": {"type": "integer"},
+                  "bottom": {"type": "integer"},
+                  "left": {"type": "integer"}
+                }
+              },
+              "maxFps": {"type": "integer"}
+            }
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sessionToken": {
+            "type": "string"
+          }
+        }
+      },
+      "Command": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sessionToken": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 128
+          },
+          "action": {
+            "enum": [
+              "play",
+              "pause",
+              "seek",
+              "volume",
+              "previous",
+              "next"
+            ]
+          },
+          "value": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "sessionToken",
+          "action"
+        ]
+      },
+      "MetadataProposal": {
+        "$ref": "metadata.schema.json"
+      },
+      "AppearanceRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sessionToken": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 128
+          },
+          "preset": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "override": {
+            "anyOf": [
+              {
+                "$ref": "package.schema.json#/$defs/preset"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "sessionToken",
+          "preset"
+        ]
+      }
+    }
+  }
+}

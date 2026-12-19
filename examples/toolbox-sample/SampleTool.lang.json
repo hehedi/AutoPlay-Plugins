@@ -1,0 +1,26 @@
+{
+  "toolId": "org.example.media-audit",
+  "defaultLanguage": "zh-CN",
+  "languages": {
+    "zh-CN": {
+      "name": "简体中文",
+      "strings": {
+        "Title": "媒体信息检查（示例）",
+        "Description": "只读调用随包 ffprobe 检查单个媒体文件的容器信息。",
+        "PickFile": "选择媒体文件…",
+        "MissingFfprobe": "未找到随包 ffprobe。",
+        "Canceled": "检查已取消。"
+      }
+    },
+    "en-US": {
+      "name": "English",
+      "strings": {
+        "Title": "Media Audit (Sample)",
+        "Description": "Read-only container metadata inspection using bundled ffprobe.",
+        "PickFile": "Select Media File…",
+        "MissingFfprobe": "Bundled ffprobe was not found.",
+        "Canceled": "Inspection canceled."
+      }
+    }
+  }
+}

@@ -1,0 +1,571 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://autocard.invalid/extensions/v1/metadata.schema.json",
+  "title": "Current item editorial proposal",
+  "$comment": "Set/clear combined 1..48 fields, no overlap; ISO dates must be real; score <= scale. Native technical facts, locations, permissions and statistics are not writable.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "sessionToken": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9_-]{16,128}$"
+    },
+    "expectedMetadataVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Fa-f0-9]{64}$"
+    },
+    "provider": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$"
+    },
+    "set": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "originalTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "sortTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "album": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "artist": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "albumArtist": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "composer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "lyricist": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "conductor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "publisher": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "copyright": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "status": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "format": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "certification": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "tagline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "officialWebsite": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "sourceUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "catalogNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "barcode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "releaseType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "adaptationSource": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "maxItems": 32
+        },
+        "genres": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "maxItems": 32
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "maxItems": 32
+        },
+        "countries": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "maxItems": 32
+        },
+        "languages": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "maxItems": 32
+        },
+        "studios": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "maxItems": 64
+        },
+        "networks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "maxItems": 64
+        },
+        "releaseSubtypes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "maxItems": 64
+        },
+        "isrcs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "maxItems": 64
+        },
+        "year": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9999
+        },
+        "season": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "episode": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000
+        },
+        "totalSeasons": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "totalEpisodes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000
+        },
+        "trackNumber": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9999
+        },
+        "trackTotal": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9999
+        },
+        "discNumber": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 999
+        },
+        "discTotal": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 999
+        },
+        "editorialRuntimeSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400
+        },
+        "overview": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12000
+        },
+        "releaseDate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}(?:-[0-9]{2}(?:-[0-9]{2})?)?$"
+        },
+        "firstReleaseDate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}(?:-[0-9]{2}(?:-[0-9]{2})?)?$"
+        },
+        "endDate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}(?:-[0-9]{2}(?:-[0-9]{2})?)?$"
+        },
+        "externalIds": {
+          "type": "object",
+          "maxProperties": 16,
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[a-zA-Z0-9_.:-]+$"
+          }
+        },
+        "isAdult": {
+          "type": "boolean"
+        },
+        "explicit": {
+          "type": "boolean"
+        },
+        "recommended": {
+          "type": "boolean"
+        },
+        "filmReleaseEvents": {
+          "type": "array",
+          "maxItems": 128,
+          "items": {
+            "type": "object"
+          }
+        },
+        "filmSeasons": {
+          "type": "array",
+          "maxItems": 128,
+          "items": {
+            "type": "object"
+          }
+        },
+        "filmCrewDetails": {
+          "type": "array",
+          "maxItems": 128,
+          "items": {
+            "type": "object"
+          }
+        },
+        "releaseEvents": {
+          "type": "array",
+          "maxItems": 128,
+          "items": {
+            "type": "object"
+          }
+        },
+        "releaseMedia": {
+          "type": "array",
+          "maxItems": 128,
+          "items": {
+            "type": "object"
+          }
+        },
+        "musicCreditsDetails": {
+          "type": "array",
+          "maxItems": 128,
+          "items": {
+            "type": "object"
+          }
+        },
+        "discTitles": {
+          "type": "array",
+          "maxItems": 128,
+          "items": {
+            "type": "object"
+          }
+        },
+        "credits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "actor",
+                  "director",
+                  "writer",
+                  "producer",
+                  "studio",
+                  "crew",
+                  "composer",
+                  "artist",
+                  "albumArtist",
+                  "lyricist",
+                  "conductor",
+                  "performer",
+                  "photographer",
+                  "vocals",
+                  "arranger",
+                  "executiveProducer",
+                  "engineer",
+                  "recordingEngineer",
+                  "assistantEngineer",
+                  "mixing",
+                  "mastering",
+                  "programmer",
+                  "orchestrator",
+                  "remixer",
+                  "artDirection",
+                  "design",
+                  "translator",
+                  "choir",
+                  "strings",
+                  "brass",
+                  "woodwinds",
+                  "percussion",
+                  "cinematographer",
+                  "editor",
+                  "artDirector",
+                  "soundDesigner",
+                  "costumeDesigner",
+                  "visualEffects",
+                  "animationDirector",
+                  "characterDesigner",
+                  "originalCreator"
+                ]
+              },
+              "character": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "order": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9999
+              },
+              "externalIds": {
+                "type": "object",
+                "maxProperties": 16,
+                "propertyNames": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$"
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "pattern": "^[a-zA-Z0-9_.:-]+$"
+                }
+              }
+            },
+            "required": [
+              "name",
+              "role"
+            ]
+          },
+          "maxItems": 192
+        },
+        "ratings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "value": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "scale": {
+                "type": "number",
+                "minimum": 0.1,
+                "maximum": 100
+              },
+              "votes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              }
+            },
+            "required": [
+              "source",
+              "value",
+              "scale"
+            ]
+          },
+          "maxItems": 8
+        }
+      }
+    },
+    "clear": {
+      "type": "array",
+      "maxItems": 72,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "adaptationSource",
+          "album",
+          "albumArtist",
+          "aliases",
+          "artist",
+          "barcode",
+          "catalogNumber",
+          "certification",
+          "composer",
+          "conductor",
+          "copyright",
+          "countries",
+          "credits",
+          "discNumber",
+          "discTitles",
+          "discTotal",
+          "editorialRuntimeSeconds",
+          "endDate",
+          "episode",
+          "explicit",
+          "externalIds",
+          "filmCrewDetails",
+          "filmReleaseEvents",
+          "filmSeasons",
+          "firstReleaseDate",
+          "format",
+          "genres",
+          "isAdult",
+          "isrcs",
+          "label",
+          "languages",
+          "lyricist",
+          "musicCreditsDetails",
+          "networks",
+          "officialWebsite",
+          "originalTitle",
+          "overview",
+          "publisher",
+          "ratings",
+          "recommended",
+          "releaseDate",
+          "releaseEvents",
+          "releaseMedia",
+          "releaseSubtypes",
+          "releaseType",
+          "season",
+          "sortTitle",
+          "sourceUrl",
+          "status",
+          "studios",
+          "tagline",
+          "tags",
+          "title",
+          "totalEpisodes",
+          "totalSeasons",
+          "trackNumber",
+          "trackTotal",
+          "year"
+        ]
+      }
+    }
+  },
+  "required": [
+    "sessionToken",
+    "expectedMetadataVersion",
+    "provider"
+  ]
+}
