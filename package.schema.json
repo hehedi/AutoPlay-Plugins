@@ -149,7 +149,9 @@
               "tips.append",
               "ui.panel",
               "library.sections",
-              "playback.lighting.read"
+              "playback.lighting.read",
+              "playback.audio_page",
+              "appearance.cursor"
             ]
           },
           "maxItems": 6,
@@ -216,6 +218,52 @@
           "anyOf": [
             {
               "$ref": "#/$defs/lyrics"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "audioLyricsPage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/audioLyricsPage"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "audioLyricsPageFile": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^audio-pages/[^\\\\:]+\\.json$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cursors": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/cursorScheme"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cursorsFile": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^cursors/[^\\\\:]+\\.json$"
             },
             {
               "type": "null"
@@ -2024,7 +2072,8 @@
               "appearance.lyrics",
               "tips.append",
               "ui.panel",
-              "library.sections"
+              "library.sections",
+              "appearance.cursor"
             ]
           },
           "maxItems": 9,
@@ -2339,9 +2388,12 @@
             "type": "string",
             "enum": [
               "playback.audio.object_output",
+              "playback.decoder.external",
               "playback.lighting.read",
               "playback.video.frame_interpolation",
               "playback.video.enhancement",
+              "playback.audio_page",
+              "appearance.cursor",
               "ui.panel",
               "storage.plugin"
             ]
@@ -2371,14 +2423,28 @@
       "additionalProperties": false,
       "properties": {
         "assembly": {
-          "$ref": "#/$defs/relativePath",
-          "pattern": "^modules/.+\\.dll$"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/relativePath",
+              "pattern": "^modules/.+\\.dll$"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "entryType": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200,
-          "pattern": "^[^\\s\\u0000-\\u001F\\u007F-\\u009F]+$"
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\s\\u0000-\\u001F\\u007F-\\u009F]+$"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "capability": {
           "anyOf": [
@@ -2388,7 +2454,10 @@
                 "object-audio-sink",
                 "ambient-lighting-sink",
                 "video-frame-interpolator",
-                "video-frame-enhancer"
+                "video-frame-enhancer",
+                "external-media-decoder",
+                "audio-lyrics-page",
+                "custom-cursor-provider"
               ]
             },
             {
@@ -2417,12 +2486,966 @@
               "type": "null"
             }
           ]
+        },
+        "decoderWorker": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/externalDecoderWorker"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "if": {
+        "properties": {
+          "capability": {
+            "const": "external-media-decoder"
+          }
+        },
+        "required": [
+          "capability"
+        ]
+      },
+      "then": {
+        "required": [
+          "decoderWorker"
+        ]
+      },
+      "else": {
+        "required": [
+          "assembly",
+          "entryType"
+        ]
+      }
+    },
+    "externalDecoderWorker": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "protocolVersion": {
+          "const": 1
+        },
+        "formatId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "formatLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "fallbackOnly": {
+          "type": "boolean"
+        },
+        "executables": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 4,
+          "propertyNames": {
+            "enum": [
+              "win-x64",
+              "win-arm64",
+              "linux-x64",
+              "osx-arm64"
+            ]
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/relativePath",
+            "pattern": "^workers/(?:win-x64|win-arm64|linux-x64|osx-arm64)/.+$"
+          }
+        },
+        "match": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "extensions": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^\\.[a-z0-9]{1,11}$"
+              }
+            },
+            "mxfPictureEssenceUls": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "maxItems": 32,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Fa-f0-9]{32}$"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "magicBytes": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "maxItems": 16,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "offset": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 65535
+                      },
+                      "hex": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 128,
+                        "pattern": "^(?:[A-Fa-f0-9]{2})+$"
+                      }
+                    },
+                    "required": [
+                      "offset",
+                      "hex"
+                    ]
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "extensions"
+          ]
+        },
+        "capabilities": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "modes": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 4,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "enum": [
+                  "probe",
+                  "video",
+                  "audio",
+                  "still"
+                ]
+              }
+            },
+            "persistentSession": {
+              "type": "boolean"
+            },
+            "divisors": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 5,
+              "uniqueItems": true,
+              "items": {
+                "type": "integer",
+                "enum": [
+                  1,
+                  2,
+                  4,
+                  8,
+                  16
+                ]
+              }
+            },
+            "pixelFormats": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 7,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "enum": [
+                  "bgra8",
+                  "rgba16",
+                  "rgba16f",
+                  "bayer16_rggb",
+                  "bayer16_bggr",
+                  "bayer16_grbg",
+                  "bayer16_gbrg"
+                ]
+              }
+            },
+            "liveClockSkip": {
+              "type": "boolean"
+            },
+            "audioCatalogModes": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 3,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "worker",
+                  "container-demux"
+                ]
+              }
+            },
+            "gpuBackends": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 6,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "enum": [
+                  "cpu",
+                  "vulkan",
+                  "cuda",
+                  "opencl",
+                  "d3d11",
+                  "metal"
+                ]
+              }
+            },
+            "boundSourceIo": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "modes",
+            "divisors",
+            "pixelFormats",
+            "audioCatalogModes",
+            "gpuBackends"
+          ]
+        },
+        "limits": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "maxMemoryMiB": {
+                  "type": "integer",
+                  "minimum": 64,
+                  "maximum": 8192
+                },
+                "probeTimeoutSeconds": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 60
+                },
+                "frameTimeoutSeconds": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 120
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
-        "assembly",
-        "entryType"
+        "protocolVersion",
+        "formatId",
+        "formatLabel",
+        "executables",
+        "match",
+        "capabilities"
       ]
+    },
+    "audioLyricsPage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "applyToDisplayClone": {
+          "type": "boolean"
+        },
+        "displayCloneOverride": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/audioLyricsPage"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "layout": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/audioLyricsLayout"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "background": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/audioLyricsBackground"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "artwork": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/audioLyricsArtwork"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "metadata": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/audioLyricsMetadata"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lyrics": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/audioLyricsStyle"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "progress": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/audioLyricsProgress"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "webStyle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/audioLyricsWebStyle"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "audioLyricsLayout": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "cover-left",
+            "lyrics-left",
+            "stacked",
+            "centered",
+            "lyrics-only",
+            "cover-only",
+            "custom"
+          ]
+        },
+        "coverRect": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rect"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "detailsRect": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rect"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lyricsRect": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rect"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "progressRect": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rect"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "safeAreaAspect": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "21:9",
+            "16:9",
+            "none"
+          ]
+        },
+        "verticalSafeMarginPercent": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 18
+        },
+        "columnGapDip": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 96
+        }
+      }
+    },
+    "audioLyricsBackground": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "artwork-adaptive",
+            "solid",
+            "gradient",
+            "image"
+          ]
+        },
+        "color": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^#[A-Fa-f0-9]{6}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "gradientColors": {
+          "anyOf": [
+            {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 5,
+              "items": {
+                "type": "string",
+                "pattern": "^#[A-Fa-f0-9]{6}$"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "gradientAngle": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 360
+        },
+        "backgroundAsset": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^assets/[^\\\\:]+\\.(png|jpg|jpeg)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "dimOnPauseOpacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "motionEnabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "audioLyricsArtwork": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "visible": {
+          "type": "boolean"
+        },
+        "cornerRadius": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 64
+        },
+        "shadowOpacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "maxScale": {
+          "type": "number",
+          "minimum": 0.4,
+          "maximum": 1.4
+        }
+      }
+    },
+    "audioLyricsMetadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "showTitle": {
+          "type": "boolean"
+        },
+        "showAlbum": {
+          "type": "boolean"
+        },
+        "showArtist": {
+          "type": "boolean"
+        },
+        "showFormat": {
+          "type": "boolean"
+        },
+        "alignment": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "left",
+            "center",
+            "right"
+          ]
+        },
+        "titleScale": {
+          "type": "number",
+          "minimum": 0.6,
+          "maximum": 2
+        },
+        "subtitleScale": {
+          "type": "number",
+          "minimum": 0.6,
+          "maximum": 1.6
+        },
+        "color": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^#[A-Fa-f0-9]{6}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "secondaryColor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^#[A-Fa-f0-9]{6}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "audioLyricsStyle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fontSize": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 12,
+              "maximum": 64
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fontFamily": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lineSpacing": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 30
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "weight": {
+          "type": "string",
+          "enum": [
+            "normal",
+            "medium",
+            "bold"
+          ]
+        },
+        "alignment": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "left",
+            "center",
+            "right"
+          ]
+        },
+        "inactiveOpacity": {
+          "type": "number",
+          "minimum": 0.25,
+          "maximum": 1
+        },
+        "animation": {
+          "type": "string",
+          "enum": [
+            "none",
+            "fade",
+            "slide",
+            "karaoke"
+          ]
+        },
+        "easing": {
+          "type": "string",
+          "enum": [
+            "linear",
+            "cubic-out",
+            "cubic-in-out"
+          ]
+        },
+        "durationMilliseconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 800
+        },
+        "activeColor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^#[A-Fa-f0-9]{6}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "inactiveColor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^#[A-Fa-f0-9]{6}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "activeScale": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 1.35
+        },
+        "translationScale": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1
+        },
+        "romanizationScale": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1
+        },
+        "blurInactive": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "edgeFadeTopPercent": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 35
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "edgeFadeBottomPercent": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 35
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "audioLyricsProgress": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "visible": {
+          "type": "boolean"
+        },
+        "style": {
+          "type": "string",
+          "enum": [
+            "waveform",
+            "bar",
+            "hidden"
+          ]
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 1
+        },
+        "widthFraction": {
+          "type": "number",
+          "minimum": 0.3,
+          "maximum": 1
+        },
+        "bottomOffsetPercent": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 18
+        },
+        "activeColor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^#[A-Fa-f0-9]{6}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "inactiveColor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^#[A-Fa-f0-9]{6}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "audioLyricsWebStyle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "variables": {
+          "type": "object",
+          "maxProperties": 32,
+          "propertyNames": {
+            "pattern": "^--[a-z0-9-]{1,40}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        }
+      }
+    },
+    "cursorSlot": {
+      "type": "string",
+      "enum": [
+        "crosshair",
+        "default",
+        "grab",
+        "grabbing",
+        "help",
+        "move",
+        "not-allowed",
+        "pointer",
+        "progress",
+        "resize-ew",
+        "resize-nesw",
+        "resize-ns",
+        "resize-nwse",
+        "text",
+        "wait",
+        "zoom-in",
+        "zoom-out"
+      ]
+    },
+    "cursorDescriptor": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "system",
+            "image",
+            "cur",
+            "ani"
+          ]
+        },
+        "asset": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:assets/[^\\\\:]+\\.png|cursors/[^\\\\:]+\\.(?:cur|ani))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hotspotX": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "hotspotY": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "baseSizeDip": {
+          "type": "number",
+          "minimum": 16,
+          "maximum": 64
+        },
+        "scale": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 2
+        },
+        "fallbackSystemSlot": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/cursorSlot"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "frameRateHz": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 60
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "cursorScheme": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "application",
+            "audio-lyrics-page",
+            "dialogs",
+            "library-browser",
+            "playback-stage"
+          ]
+        },
+        "respectSystemHighContrast": {
+          "type": "boolean"
+        },
+        "respectAutoHideInPlayback": {
+          "type": "boolean"
+        },
+        "slots": {
+          "type": "object",
+          "maxProperties": 17,
+          "propertyNames": {
+            "$ref": "#/$defs/cursorSlot"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/cursorDescriptor"
+          }
+        }
+      }
     }
   },
   "oneOf": [

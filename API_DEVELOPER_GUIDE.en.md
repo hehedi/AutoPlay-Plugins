@@ -4,7 +4,7 @@
 
 > Target host version: **1.18.5** (.NET 10.0 / SDK `10.0.400` · Avalonia `12.1.2` · FluentAvalonia `3.1.0` · Jint `4.17.0`)
 >
-> Machine-readable contracts & examples: [OpenAPI (v1.2.0)](openapi.json) · [Package Schema](package.schema.json) · [Metadata Schema](metadata.schema.json) · [Toolbox Manifest Schema](toolbox-manifest.schema.json) · [Runnable Examples](examples/README.md)
+> Machine-readable contracts & examples: [OpenAPI (v1.4.0)](openapi.json) · [Package Schema](package.schema.json) · [Metadata Schema](metadata.schema.json) · [Open Audio Lyrics Page API](AUDIO_LYRICS_PAGE_API.md) · [Reserved Custom Cursor API](CUSTOM_CURSOR_API.md) · [External Media Decoder API (v4)](EXTERNAL_DECODER_PLUGIN_API.md) · [Toolbox Manifest Schema](toolbox-manifest.schema.json) · [Runnable Examples](examples/README.md)
 
 This guide covers every public API and plugin system currently open in AutoCard, AutoPlay, and AutoLibrary. Whether you want to tweak the UI, hook up a new online scraper, write an audio/video processor, add a tool to AutoCard's Toolbox, or hand this page to an AI assistant to help write the plugin for you, everything you need is here.
 
@@ -22,13 +22,15 @@ Match your goal to the right track:
 | --- | --- | --- | --- |
 | Custom colors, background, corners, control styling, 85 UI icons, layout, or lyrics styling | AutoPlay / AutoLibrary (theme auto-syncs to AutoCard) | **API v1 (Declarative)** | Plain JSON + PNG/JPEG assets, no code needed |
 | Native Fluent floating control panel + bottom toolbar button | AutoPlay / AutoLibrary | **API v1 / v4 + `ui.panel`** | One `panels/*.json` declaration |
-| Desktop lyrics overlay, ambient light sync, remote playback controller, video danmaku, live audio DSP, or metadata helper | AutoPlay / AutoLibrary | **API v1 (Loopback HTTP / SSE)** | Any language (Python / Node / Go / C#, etc.) talking to `127.0.0.1` |
+| Desktop lyrics overlay, external web-style audio lyrics page (aligned with MainPlayer & DisplayClone), ambient light sync, remote playback controller, video danmaku, live audio DSP, or metadata helper | AutoPlay / AutoLibrary | **API v1 (Loopback HTTP / SSE)** | Any language (Python / Node / Go / C#, etc.) talking to `127.0.0.1` (no embedded WebView); see [AUDIO_LYRICS_PAGE_API.md](AUDIO_LYRICS_PAGE_API.md) |
+| Custom mouse cursor scheme/provider reservation (metadata & validation only; no runtime cursor mutation yet) | AutoPlay / AutoLibrary | **API v1 / v2 / v4 (`appearance.cursor`)** | `cursors/*.json|cur|ani` or `ICustomCursorProvider`; see [CUSTOM_CURSOR_API.md](CUSTOM_CURSOR_API.md) |
 | Custom library sections (comics, Emby, remote playlists) & thumbnail corner badges | AutoLibrary | **API v1 (`library.sections`)** | `manifest.json` rules + optional HTTP item push |
 | New online music, film/TV, lyrics, or cover art source | AutoPlay / AutoLibrary | **API v2 (Sandboxed JavaScript)** | UTF-8 JS running inside the built-in Jint sandbox |
 | New network playback terminal protocol on the server (like SlimProto / Squeezelite) | AutoLibrary Server | **API v3 (Server Plugin)** | C# `.dll` implementing `ILibraryServerPlugin` |
 | Built-in local multimodal search engine (vision, OCR, audio, ASR) on the server | AutoLibrary Server | **API v3 (Multimodal Server Plugin)** | C# `.dll` + optional native inference runtime & weights |
 | External Python / ONNX / LAN GPU multimodal search service | AutoLibrary Server | **Multimodal Inference HTTP API v1** | A small HTTP server with 7 endpoints — no `.autoplayex` needed |
 | Spatial object-audio sink, ambient lighting hardware driver, real-time video frame interpolation, or video frame enhancement | AutoPlay | **API v4 (Player Managed / Native Module)** | C# `.dll`, optionally backed by C/C++/Rust native libs (C ABI v1) |
+| Custom video, audio, or cinema RAW external decoder (any native language, out-of-process worker, zero host DLL loading) | AutoPlay / AutoCard / AutoLibrary | **API v4 (Out-of-process External Decoder `external-media-decoder`)** | Native executable in C/C++/Rust/Go/Zig/NativeAOT under `workers/<rid>/` using C99 header `autocard_extdec_protocol.h` + host D3D11 GPU Bayer16 debayering; see [EXTERNAL_DECODER_PLUGIN_API.md](EXTERNAL_DECODER_PLUGIN_API.md) |
 | Standalone tool page inside AutoCard's Toolbox (media audit, batch utilities, export helpers) | AutoCard | **Toolbox API v2.0** | C# `.dll` + `toolbox-manifest.json` using Avalonia UI |
 | Just drop in LUTs, a new UI language, custom fonts, or your own FFmpeg build | All | **No-code folder customization** | Drop files in the right folder or set an env var — see [Section 9](#9-autocard-toolbox-extensions-and-no-code-customization) |
 
@@ -53,13 +55,14 @@ A `.autoplayex` package may include a root `signature.json` (ECDSA P-256 + SHA-2
 - **Community packages (unsigned or signed with your own key)**: Install and run normally, with one extra confirmation prompt warning the user to only install plugins from sources they trust.
 - If `signature.json` is malformed, disagrees with `manifest.json`'s SHA-256, or spoofs an official `keyId`, the package is rejected outright.
 
-### 2.3 Isolation tiers
+### 2.3 Four isolation tiers
 
 Know where your code runs before picking a tier:
 
 1. **API v1 (JSON + Loopback HTTP)**: Zero third-party code runs inside the host process. Colors, SVG paths, image headers, URIs, and value ranges are validated up front.
 2. **API v2 (Jint JS Sandbox)**: No `eval`/`Function`, no CLR reflection, no filesystem access. Network access is locked to public HTTPS hosts listed in `manifest.json`, with hard caps on memory, statements, and runtime.
-3. **API v3 / v4 / AutoCard Toolbox (In-process `.dll` & native libraries)**: Loaded inside isolated `AssemblyLoadContext`s with SHA-256 checks and path-containment guards, but managed/native binaries still share the host OS process privileges. If you distribute binary plugins, publish clear source links, third-party notices, and build details.
+3. **API v4 External Media Decoder (Out-of-process Worker)**: Zero third-party `.NET` assemblies or native DLLs are loaded into the host process. Each worker runs in an isolated child process (Windows single-process Job Object with `KILL_ON_JOB_CLOSE` + memory limit; POSIX process group teardown), re-verifies SHA-256 and non-reparse-point containment on the main executable and **all** companion files under `workers/<rid>/` before every launch, streams frames over a private current-user named pipe / `0600` Unix socket, and trips an automatic 3-crash circuit breaker.
+4. **API v3 / other API v4 / AutoCard Toolbox (In-process `.dll` & native libraries)**: Loaded inside isolated `AssemblyLoadContext`s with SHA-256 checks and path-containment guards, but managed/native binaries still share the host OS process privileges. If you distribute binary plugins, publish clear source links, third-party notices, and build details.
 
 ### 2.4 What the open APIs will never expose
 
@@ -69,6 +72,8 @@ No matter what permissions a plugin asks for, these stay off-limits:
 - Full-library dump endpoints, direct writes back to original media files, or full playback history;
 - Host secrets, device private keys, or another plugin's tokens or data folder;
 - Internal Avalonia visual trees (outside AutoCard Toolbox's standard `Control` view), internal ViewModels, DI containers, raw FFmpeg command passthrough, or undeclared GPU/vendor SDK handles;
+- **No embedded WebView / browser / HTML/CSS/JS runtime**: external web-style audio lyrics pages consume the loopback HTTP + SSE API outside AutoPlay, while native MainPlayer & DisplayClone surfaces only accept whitelisted `--ap-*` tokens;
+- **OS-global cursor and playback auto-hide protection**: the Custom Cursor API is currently reserved (`cursor_api_reserved`), strictly forbids the `"hidden"` slot, and never mutates runtime or OS-global cursors;
 - **Camera source card protection**: No plugin, script, or Toolbox tool may delete, move, rename, or modify original files on a source camera card. Deleting source card media belongs exclusively to AutoCard's ingest core after all six verification checks pass and the user explicitly confirms.
 
 ---
@@ -91,12 +96,13 @@ Most first-time load failures are formatting issues, because the parser is delib
 
 | Version | `schemaVersion` / `apiMajor` | Required block | Max permissions | Archive / Expanded / Single file | Max ZIP entries / `files` | Extra allowed folders |
 | --- | --- | --- | --- | --- | --- | --- |
-| **v1** | `1` / `1` | none | 6 | 16 MiB / 32 MiB / 8 MiB | 144 / 128 | `presets/`, `themes/`, `layouts/`, `assets/`, `panels/`, `locales/`, `docs/` |
+| **v1** | `1` / `1` | none | 6 | 16 MiB / 32 MiB / 8 MiB | 144 / 128 | `presets/`, `themes/`, `layouts/`, `audio-pages/` (with `playback.audio_page`/`appearance.lyrics`), `cursors/` (with `appearance.cursor`), `assets/`, `panels/`, `locales/`, `docs/` |
 | **v2** | `2` / `2` | `script` | 9 | 16 MiB / 32 MiB / 8 MiB | 144 / 128 | Same + `scripts/*.js` (≤512 KiB), `data/*.json` (≤512 KiB) |
 | **v3 (Terminal)** | `3` / `3` | `serverModule` | 6 | 16 MiB / 32 MiB / 8 MiB | 80 (server) / 128 | `modules/*.dll`, `presets/`, `data/`, `docs/*.md`, `assets/` |
 | **v3 (Multimodal)** | `3` / `3` | `serverModule` + `library.multimodal_search` | 6 | **2 GiB / 4 GiB / 1.5 GiB** | 160 / 128 | Same + `native/`, `models/` (stream-verified & uploaded) |
-| **v4 (Standard)** | `4` / `4` | `playerModule` (`object-audio-sink` / `ambient-lighting-sink`) | 6 | 16 MiB / 32 MiB / 8 MiB | 144 / 128 | `modules/*.dll`, `data/`, `presets/`, `panels/`, `locales/`, `docs/`, `assets/` |
+| **v4 (Standard)** | `4` / `4` | `playerModule` (`object-audio-sink` / `ambient-lighting-sink` / `audio-lyrics-page` / `custom-cursor-provider`) | 6 | 16 MiB / 32 MiB / 8 MiB | 144 / 128 | `modules/*.dll`, `data/`, `presets/`, `audio-pages/`, `cursors/`, `panels/`, `locales/`, `docs/`, `assets/` |
 | **v4 (Native Video)** | `4` / `4` | `playerModule` (`video-frame-interpolator` / `video-frame-enhancer`) | 6 | **64 MiB / 96 MiB / 32 MiB** | 144 / 128 | Same + `native/` (≤32 MiB), `models/` (≤32 MiB), `shaders/` (≤1 MiB) |
+| **v4 (External Decoder)** | `4` / `4` | `playerModule` (`external-media-decoder` + `decoderWorker`; `assembly`/`entryType` optional) | 6 | **64 MiB / 96 MiB / 32 MiB** | 144 / 128 | `workers/<rid>/*` (≤32 MiB, scripts forbidden on all RIDs, `.exe` required for `win-*`), `presets/`, `panels/`, `data/`, `locales/`, `docs/`, `assets/`, `native/`, `models/`, `shaders/` |
 
 > Other limits: static images (`assets/*.png|*.jpg|*.jpeg`) max **96** files, ≤ 8 MiB compressed total, ≤ 4096×4096 and ≤ 4,194,304 px per image, ≤ 8,388,608 total pixels (no SVG files or APNG). `manifest.json` max 64 KiB (256 KiB for streamed v3 multimodal packages); `panels/*.json` max 256 KiB; `docs/*.txt|*.md` max 256 KiB; `locales/*.json` max 1 MiB. Up to **64** installed / **16** simultaneously enabled client extensions.
 
@@ -148,22 +154,24 @@ Key fields:
 - **`script` / `serverModule` / `playerModule`**: Mutually exclusive blocks for v2 / v3 / v4.
 - **`thirdPartyComponents` / `thirdPartyNoticeFile`** *(optional, all versions)*: Up to 32 component entries plus `docs/*.txt` or `docs/*.md`, automatically rendered inside the plugin's About dialog. *(Note: the v3 server-side file allowlist currently accepts `docs/*.md` and rejects `docs/*.txt` and `locales/*.json`, so use `.md` for v3 notice files.)*
 
-### 3.4 All 23 permissions
+### 3.4 All 26 permissions
 
 | Permission | Allowed versions | What it unlocks |
 | --- | --- | --- |
 | `session.read` | v1, v2 | `GET /v1/session` (path-free summary); prerequisite for `metadata.propose` and `/v1/playback/lyrics*` |
-| `playback.control` | v1 | `POST /v1/commands` (`play`, `pause`, `seek`, `volume`, `previous`, `next`) |
-| `playback.subtitles.read` | v1 | `GET /v1/playback/subtitles`; paired with `session.read` unlocks the live lyrics endpoints |
+| `playback.control` | v1 | `POST /v1/commands` (`play`, `pause`, `seek`, `volume`, `previous`, `next`, plus audio lyrics toggles `toggle-lyrics`/`show-lyrics`/`hide-lyrics`) |
+| `playback.subtitles.read` | v1 | `GET /v1/playback/subtitles`; paired with `session.read` unlocks live lyrics and read-only audio lyrics page endpoints |
 | `playback.audio.read` | v1 | `GET /v1/playback/audio` (bounded PCM slice) and read-only `GET /v1/playback/audio/dsp` |
 | `playback.audio.dsp` | v1 | Read/write `/v1/playback/audio/dsp` and bind an audio DSP control panel |
+| `playback.audio_page` | v1, v4 | Full Open Audio Lyrics Page loopback HTTP/SSE endpoints (`/v1/playback/audio-page*`), declarative `audio-pages/*.json` (with whitelisted `--ap-*` tokens synced across MainPlayer & DisplayClone), and v4 `audio-lyrics-page` providers (does not occupy the global theme lock) |
 | `playback.video.read` | v1 | `GET /v1/playback/video` (video dimensions, frame rate, pixel format, color info) |
 | `playback.video.overlay` | v1 | `POST /v1/playback/overlay` (timed text/danmaku layer on local video) |
 | `playback.lighting.read` | v1, v4 | `GET /v1/playback/lighting`, SSE `/v1/playback/lighting/stream`, and v4 ambient lighting sinks |
 | `metadata.propose` | v1, v2 | Reveals editorial metadata & `metadataVersion` in `/v1/session` and unlocks `POST /v1/metadata/proposals` (requires `session.read` + `autolibrary`) |
 | `appearance.theme` | v1, v2 | Theme colors, icons, controls, and window chrome; appears in Settings → Theme |
 | `appearance.layout` | v1, v2 | Predefined layout regions and bounded composition |
-| `appearance.lyrics` | v1, v2 | Lyrics font size, alignment, spacing, and animation |
+| `appearance.lyrics` | v1, v2 | Lyrics font size, alignment, spacing, animation, and `POST /v1/playback/audio-page/style` |
+| `appearance.cursor` | v1, v2, v4 | Reserved Custom Mouse Cursor contract (`cursors/*.json|cur|ani`, `/v1/appearance/cursor`, and v4 `custom-cursor-provider`; returns `cursor_api_reserved`, never mutates runtime cursors, does not conflict with global themes) |
 | `tips.append` | v1, v2 | `POST /v1/tips` to append plain-text daily tips |
 | `ui.panel` | v1, v2, v4 | `controlPanel` floating panel and `toolbarActions` buttons |
 | `library.sections` | v1, v2 | Custom library sections, thumbnail badges, and pushing remote items (requires `autolibrary`) |
@@ -175,6 +183,7 @@ Key fields:
 | `playback.audio.object_output` | v4 | Receive decoded spatial object audio PCM + 3D metadata for custom output |
 | `playback.video.frame_interpolation` | v4 | Real-time video frame interpolation pipeline + control panel binding |
 | `playback.video.enhancement` | v4 | Real-time video enhancement pipeline + control panel binding |
+| `playback.decoder.external` | v4 | Run out-of-process external media decoder workers (`external-media-decoder`) for read-only video/audio/still decoding + control panel binding with live `set_params` updates |
 
 ### 3.5 Built-in plugin localization (`locales/`)
 
@@ -216,9 +225,9 @@ import hashlib, json, sys, zipfile
 from pathlib import Path
 
 ALLOWED_ROOTS = (
-    "presets/", "themes/", "layouts/", "assets/",
+    "presets/", "themes/", "layouts/", "audio-pages/", "cursors/", "assets/",
     "panels/", "locales/", "docs/", "scripts/",
-    "data/", "modules/", "native/", "models/", "shaders/"
+    "data/", "modules/", "workers/", "native/", "models/", "shaders/"
 )
 
 src = Path(sys.argv[1]).resolve(strict=True)
@@ -301,10 +310,10 @@ See [examples/soft-player/](examples/soft-player/) for a minimal working package
 
 If your plugin exposes tuning parameters (audio DSP, video interpolation, or video enhancement), you don't need to build custom UI windows. Declare `toolbarActions` and `controlPanel: "panels/my-panel.json"` in `manifest.json`, and the host renders a Fluent floating panel with auto-saved state, double-click slider reset, a title-bar About (`ⓘ`) button, and custom preset management.
 
-- **`toolbarActions`** (up to 4): `id`, `slot` (`"footer.center"` or `"footer.trailing"`), `label` (≤40), `tooltip` (≤160), `iconSlot` or `iconPath`, `compactIconOnly` (default `true`), `panelId`, and optional `mediaTypes` (`["video"|"photo"|"audio"]`).
+- **`toolbarActions`** (up to 4): `id`, `slot` (`"footer.center"`, `"footer.trailing"`, or `"subtitle.menu"`), `label` (≤40), `tooltip` (≤160), `iconSlot` or `iconPath`, `compactIconOnly` (default `true`), `panelId`, and optional `mediaTypes` (`["video"|"photo"|"audio"]`).
 - **`panels/*.json`**:
-  - Top level: `id`, `title`, `subtitle?`, `binding` (`"playback.audio.dsp"`, `"playback.video.frame_interpolation"`, or `"playback.video.enhancement"` — must also be declared in `manifest.permissions`), `width` (`480..1120`), `height` (`400..960`), `navigation` (`"stack"` or `"tabs"`), `masterToggle?`, `panelPresets?` (attaches Save Preset + user preset storage to a target `select` control, with optional `excludedKeys`), and `sections` (1–12).
-  - **Sections**: 5 layouts — `"vertical-eq"` (for `playback.audio.dsp`, the host automatically draws live EQ spectrum meters, ±15 dB grid lines, and 1–8 per-channel EQ toggles via `channelModeKey`/`perChannelKeyPrefix`/`maxChannels`), `"grid-sliders"`, `"mixer-faders"`, `"compact-grid"`, and `"settings-form"`. Supports per-section `toggleKey`, status lights, `"buttons"` or `"managed"` preset bars, max 48 controls/section and 128 controls/panel.
+  - Top level: `id`, `title`, `subtitle?`, `binding` (`"playback.audio.dsp"`, `"playback.video.frame_interpolation"`, `"playback.video.enhancement"`, `"playback.decoder.external"`, or `"playback.subtitles.read"` — must also be declared in `manifest.permissions`; binding `"playback.decoder.external"` live-broadcasts `set_params` to active persistent decoder sessions and restricts its toolbar button to visual media with active highlight), `width` (`480..1120`), `height` (`400..960`), `navigation` (`"stack"` or `"tabs"`), `masterToggle?`, `panelPresets?` (attaches Save Preset + user preset storage to a target `select` control, with optional `excludedKeys`), and `sections` (1–12).
+  - **Sections**: 6 layouts — `"vertical-eq"` (for `playback.audio.dsp`, the host automatically draws live EQ spectrum meters, ±15 dB grid lines, and 1–8 per-channel EQ toggles via `channelModeKey`/`perChannelKeyPrefix`/`maxChannels`), `"grid-sliders"`, `"mixer-faders"`, `"compact-grid"`, `"settings-form"`, and `"subtitle-browser"` (virtualized subtitle search/jump panel with `playback.subtitles.read`). Supports per-section `toggleKey`, status lights, `"buttons"` or `"managed"` preset bars, max 48 controls/section and 128 controls/panel.
   - **Controls**: `kind` (`"slider"`, `"toggle"`, `"select"`, `"heading"`), dotted/indexed `key` (e.g. `equalizer30Db[0]`, `spectralMixer.components.vocals`), declarative `visibleWhen` (`{ key, equalsValue?, oneOf?, notEqualsValue? }`), `scale` (`"linear"`/`"log"`), `format` (`"auto"`, `"hz"`, `"percent"`, `"multiplier"`, `"db"`, `"lufs"`, `"semitone"`, `"integer"`, `"balance"`), `valueScale`, `offValue` (sends `null` at that endpoint), and `select` options with optional `values` maps that batch-apply scene presets on selection.
 
 Real production panels to copy from: [assets/plugins/audio-effects/panels/audio-effects.json](../../assets/plugins/audio-effects/panels/audio-effects.json) and [Shared/src/plugins/AutoCard.Plugin.VideoEnhancer/panels/video-enhance-control.json](../../Shared/src/plugins/AutoCard.Plugin.VideoEnhancer/panels/video-enhance-control.json).
@@ -321,7 +330,7 @@ With `library.sections` and `requiresComponents: ["autolibrary"]`, your manifest
 
 ---
 
-### 4.4 Local loopback HTTP / SSE API (all 20 endpoints)
+### 4.4 Local loopback HTTP / SSE API (all 27 paths / 29 operations)
 
 Once an extension with API permissions is enabled, open its **API Connection Info** in Settings → Plugins to grab the current window's ephemeral loopback URL `http://127.0.0.1:<port>/` and that plugin's Bearer token. Tokens are invalidated on restart, re-enable, upgrade, or removal.
 
@@ -330,32 +339,41 @@ Once an extension with API permissions is enabled, open its **API Connection Inf
 - **Headers**: Send `Authorization: Bearer <token>` and an exact `Host: 127.0.0.1:<port>`. No CORS is served; cross-origin browser `Origin` headers get `403 cross_origin_denied`. **Always bypass system proxies** when connecting to `127.0.0.1`.
 - **Lean HTTP/1.1**: Only `GET` and `POST` are accepted. Routes take **no query strings** (`?`, `%`, `#`, `:`, `\` return `400 invalid_http`). `Transfer-Encoding: chunked` and `Content-Encoding` are not supported. Header block max 8 KiB (3 s read timeout).
 - **POST requirements**: Must include `Content-Type: application/json`, `Content-Length`, and `X-Operation-Id: <UUID in D format>`. Same extension + same UUID deduplicates for **120 seconds**; reusing a UUID with a different body returns `409 operation_id_reused`. Dedup pool cap: **32 per extension / 256 per window**.
-- **Concurrency, timeouts & throttling**: Max **8** concurrent TCP connections per window; **10 s** request deadline; **8 req/s per extension** and **32 req/s total** (1–2 polls/sec is plenty for normal polling). `/v1/playback/lighting/stream` bypasses per-second throttling and instead caps at **4** concurrent SSE streams (15 s `: keepalive`, 5 s write timeout).
+- **Concurrency, timeouts & throttling**: Max **8** concurrent TCP connections per window; **10 s** request deadline; **8 req/s per extension** and **32 req/s total** (1–2 polls/sec is plenty for normal polling). `/v1/playback/lighting/stream` and `/v1/playback/audio-page/stream` bypass per-second throttling and each cap at **4** concurrent SSE streams (15 s `: keepalive`, 5 s write timeout).
 
-#### All 20 endpoints at a glance
+#### All 27 paths / 29 operations at a glance
 
 | # | Method & path | Required permission(s) | Body cap | Purpose |
 | --- | --- | --- | --- | --- |
-| 1 | `GET /v1/capabilities` | Valid token | — | Granted permissions, `apiMajor=1`/`apiMinor=2`, `hostVersion`, `sessionToken`, Dolby MFT flags, ambient lighting config |
+| 1 | `GET /v1/capabilities` | Valid token | — | Granted permissions, `apiMajor=1`/`apiMinor=4`, `hostVersion`, `sessionToken`, Dolby MFT flags, ambient lighting config, `audioLyricsPage`, and reserved `customCursor` summary |
 | 2 | `GET /v1/session` | `session.read` | — | Current path-free session summary (`metadata`/`metadataVersion`/`metadataKind` omitted unless `metadata.propose` is granted) |
-| 3 | `GET /v1/playback/lyrics` | `session.read` + `playback.subtitles.read` | — | First lyrics page + playback clock (≤ 32 lines/page); details in [LYRIC_API.md](LYRIC_API.md) *(Chinese)* |
-| 4 | `GET /v1/playback/lyrics/current` | `session.read` + `playback.subtitles.read` | — | Active line, active word, and `0..1` word progress (poll this for live lyrics) |
-| 5 | `GET /v1/playback/lyrics/page/{page}` | `session.read` + `playback.subtitles.read` | — | Specific lyrics page (`0..20000`) |
-| 6 | `GET /v1/playback/subtitles` | `playback.subtitles.read` | — | Active subtitle enabled state, delay (s), language, and cues (≤ 2,000 × 512 chars; bitmap tracks return metadata only) |
-| 7 | `GET /v1/playback/audio` | `playback.audio.read` | — | ~1 s of frame-aligned interleaved PCM from current position (`pcmBase64` ≤ 512 KiB; unavailable on remote/capture) |
-| 8 | `GET /v1/playback/audio/dsp` | `playback.audio.dsp` or `playback.audio.read` | — | Active DSP profile, effective status, sample rates, LUFS gain, and diagnostic codes |
-| 9 | `POST /v1/playback/audio/dsp` | `playback.audio.dsp` | 32 KiB | Apply live audio DSP (30/31/15-band & 8-ch EQ, balance, LUFS, FX chain, 7-stem spectral mixer, resample, DSD64–1024) |
-| 10 | `GET /v1/playback/video` | `playback.video.read` | — | Active video track dimensions, frame rate, duration, pixel format, and color info |
-| 11 | `GET /v1/playback/lighting` | `playback.lighting.read` | — | Latest edge ambient lighting snapshot (12 top/bottom zones, 7 left/right zones, `videoRect`, dominant RGB, avg luminance) |
-| 12 | `GET /v1/playback/lighting/stream` | `playback.lighting.read` | — | Real-time SSE ambient lighting stream (`text/event-stream`, `event: lighting`, up to 15 fps) |
-| 13 | `POST /v1/playback/overlay` | `playback.video.overlay` | 512 KiB | Submit, append, or clear timed plain-text/danmaku cues on local video |
-| 14 | `POST /v1/commands` | `playback.control` | 64 KiB | Execute `play` / `pause` / `seek` / `volume` / `previous` / `next` |
-| 15 | `POST /v1/metadata/proposals` | `metadata.propose` | 32 KiB | Queue an editorial metadata proposal for user review (`202 awaiting_review`) |
-| 16 | `GET /v1/operations/{operationId}` | Valid token | — | Poll status of this extension's recent proposals/operations (UUID `D` format) |
-| 17 | `POST /v1/appearance` | Matching `appearance.*` | 32 KiB | Switch preset or save full user override for this extension |
-| 18 | `POST /v1/tips` | `tips.append` | 32 KiB | Append plain-text daily tips for `autoplay` or `autolibrary` |
-| 19 | `GET /v1/library/sections` | `library.sections` | — | List custom sections and badges registered by this extension |
-| 20 | `POST /v1/library/sections/{sectionId}/items` | `library.sections` | 2 MiB | Replace items in this extension's `remote-catalog`/`hybrid` section (up to 2,000 items) |
+| 3 | `GET /v1/playback/audio-page` | `playback.audio_page` or (`session.read` + `playback.subtitles.read`) | — | Full synchronized audio lyrics page snapshot (track, palette, lyrics, waveform, MainPlayer & DisplayClone `surfaces[]`, active style); see [AUDIO_LYRICS_PAGE_API.md](AUDIO_LYRICS_PAGE_API.md) |
+| 4 | `GET /v1/playback/audio-page/stream` | Same as above | — | Real-time SSE stream (`state`/`timeline`/`lyrics_changed`/`style_changed`, 15–20 Hz throttled, max 4 streams) |
+| 5 | `GET /v1/playback/audio-page/lyrics` | `playback.audio_page` or `playback.subtitles.read` | — | Rich lyrics document page 0 (≤ 100 lines/page: translations, romanization, word spans, duet alignment, interludes) |
+| 6 | `GET /v1/playback/audio-page/lyrics/page/{page}` | Same as above | — | Paginated rich lyrics page (`page` ≥ 0, ≤ 100 lines/page) |
+| 7 | `GET /v1/playback/audio-page/artwork` | `playback.audio_page` or `session.read` | — | Binary album artwork (PNG/JPEG, ≤ 4 MiB, with `ETag`) |
+| 8 | `GET /v1/playback/audio-page/waveform` | `playback.audio_page` or `session.read` | — | Downsampled normalized audio waveform (≤ 256 peaks) |
+| 9 | `POST /v1/playback/audio-page/style` | `playback.audio_page` or `appearance.lyrics` | 32 KiB | Synchronously apply or clear audio lyrics page style across MainPlayer & DisplayClone (whitelisted `--ap-*` tokens) |
+| 10 | `GET /v1/playback/lyrics` | `session.read` + `playback.subtitles.read` | — | First lyrics page + playback clock (≤ 32 lines/page); details in [LYRIC_API.md](LYRIC_API.md) *(Chinese)* |
+| 11 | `GET /v1/playback/lyrics/current` | `session.read` + `playback.subtitles.read` | — | Active line, active word, and `0..1` word progress (poll this for live lyrics) |
+| 12 | `GET /v1/playback/lyrics/page/{page}` | `session.read` + `playback.subtitles.read` | — | Specific lyrics page (`0..20000`) |
+| 13 | `GET /v1/playback/subtitles` | `playback.subtitles.read` | — | Active subtitle enabled state, delay (s), language, and cues (≤ 2,000 × 512 chars; bitmap tracks return metadata only) |
+| 14 | `GET /v1/playback/audio` | `playback.audio.read` | — | ~1 s of frame-aligned interleaved PCM from current position (`pcmBase64` ≤ 512 KiB; unavailable on remote/capture) |
+| 15 | `GET /v1/playback/audio/dsp` | `playback.audio.dsp` or `playback.audio.read` | — | Active DSP profile, effective status, sample rates, LUFS gain, and diagnostic codes |
+| 16 | `POST /v1/playback/audio/dsp` | `playback.audio.dsp` | 32 KiB | Apply live audio DSP (30/31/15-band & 8-ch EQ, balance, LUFS, FX chain, 7-stem spectral mixer, resample, DSD64–1024) |
+| 17 | `GET /v1/playback/video` | `playback.video.read` | — | Active video track dimensions, frame rate, duration, pixel format, and color info |
+| 18 | `GET /v1/playback/lighting` | `playback.lighting.read` | — | Latest edge ambient lighting snapshot (12 top/bottom zones, 7 left/right zones, `videoRect`, dominant RGB, avg luminance) |
+| 19 | `GET /v1/playback/lighting/stream` | `playback.lighting.read` | — | Real-time SSE ambient lighting stream (`text/event-stream`, `event: lighting`, up to 15 fps) |
+| 20 | `POST /v1/playback/overlay` | `playback.video.overlay` | 512 KiB | Submit, append, or clear timed plain-text/danmaku cues on local video |
+| 21 | `POST /v1/commands` | `playback.control` | 64 KiB | Execute `play` / `pause` / `seek` / `volume` / `previous` / `next` / `toggle-lyrics` / `show-lyrics` / `hide-lyrics` |
+| 22 | `POST /v1/metadata/proposals` | `metadata.propose` | 32 KiB | Queue an editorial metadata proposal for user review (`202 awaiting_review`) |
+| 23 | `GET /v1/operations/{operationId}` | Valid token | — | Poll status of this extension's recent proposals/operations (UUID `D` format) |
+| 24 | `POST /v1/appearance` | Matching `appearance.*` | 32 KiB | Switch preset or save full user override for this extension |
+| 25 | `GET /v1/appearance/cursor` | `appearance.cursor` or `appearance.theme` | — | Read reserved cursor API state & registered scheme metadata (`supported: false`, `cursor_api_reserved`); see [CUSTOM_CURSOR_API.md](CUSTOM_CURSOR_API.md) |
+| 26 | `POST /v1/appearance/cursor` | `appearance.cursor` | 32 KiB | Validate cursor request contract (`400` on invalid/`hidden` slot; `409 cursor_api_reserved` when valid) |
+| 27 | `POST /v1/tips` | `tips.append` | 32 KiB | Append plain-text daily tips for `autoplay` or `autolibrary` |
+| 28 | `GET /v1/library/sections` | `library.sections` | — | List custom sections and badges registered by this extension |
+| 29 | `POST /v1/library/sections/{sectionId}/items` | `library.sections` | 2 MiB | Replace items in this extension's `remote-catalog`/`hybrid` section (up to 2,000 items) |
 
 #### Key request payloads
 
@@ -543,7 +561,7 @@ Always branch on the HTTP status and JSON `code` field, never on localized text:
 | `403` | `permission_denied` / `cross_origin_denied` | Missing permission or disallowed `Origin` header |
 | `404` | `not_found` / `section_not_found` | No active media resource or unknown section |
 | `408` | `request_expired` | Exceeded 10 s request deadline |
-| `409` | `context_changed` / `operation_id_reused` / `overlay_unavailable` / `overlay_in_use` / `proposal_budget` / `resource_unavailable` / `audio_dsp_unavailable` / `tips_unavailable` / `host_unavailable` | Track/library changed (re-fetch `/v1/session`), or UUID reused with different payload |
+| `409` | `context_changed` / `operation_id_reused` / `cursor_api_reserved` / `overlay_unavailable` / `overlay_in_use` / `proposal_budget` / `resource_unavailable` / `audio_dsp_unavailable` / `tips_unavailable` / `host_unavailable` | Track/library changed (re-fetch `/v1/session`), UUID reused with different payload, or write attempted on reserved cursor endpoint |
 | `429` | `rate_limit` / `request_budget` / `stream_budget` | Hit rate limit, 120 s dedup pool cap, or 4-stream SSE cap |
 
 #### Minimal Python client
@@ -810,14 +828,14 @@ If you'd rather run a standalone Python (FastAPI / PyTorch / ONNX), Ollama adapt
 
 ---
 
-## 8. API v4: AutoPlay Player Managed & Native Modules
+## 8. API v4: AutoPlay Player Managed, Native & Out-of-Process Modules
 
-For low-latency audio/video pipeline extensions (spatial object audio, hardware ambient lighting, frame interpolation, GPU video enhancement), use API v4. Modules load inside a collectible `AssemblyLoadContext` with per-RID native library resolution.
+For low-latency audio/video pipeline extensions (spatial object audio, hardware ambient lighting, frame interpolation, GPU video enhancement, open audio lyrics page, reserved cursor provider) or **out-of-process external media decoders**, use API v4. Managed modules load inside a collectible `AssemblyLoadContext`; `external-media-decoder` runs purely as an **isolated child worker process** without loading any `.NET` assembly or native DLL into the host.
 
-### 8.1 Manifest & native folder layout
+### 8.1 Manifest & multi-platform folder layout
 
 - `schemaVersion: 4`, `apiMajor: 4`, `requiresComponents: ["autoplay"]`;
-- `playerModule`:
+- Managed / native module `playerModule`:
 
 ```json
 "playerModule": {
@@ -828,29 +846,35 @@ For low-latency audio/video pipeline extensions (spatial object audio, hardware 
 }
 ```
 
+- For `capability: "external-media-decoder"`, omit `assembly` and `entryType` and supply `decoderWorker` instead (place executables and private companion libs under `workers/<rid>/` for `win-x64`, `win-arm64`, `linux-x64`, `osx-arm64`; scripts are forbidden on all RIDs, `.exe` is required for `win-*`, and every executable + companion file SHA-256 is verified before every launch — see [EXTERNAL_DECODER_PLUGIN_API.md](EXTERNAL_DECODER_PLUGIN_API.md)).
 - `supportedPlatforms` accepts `"windows"`, `"linux"`, `"macos"`, `"android"` (omit for all platforms).
-- Place native shared libraries under `native/<rid>/` (`win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64`, `android-x64`, `android-arm64`), model weights under `models/`, and shaders under `shaders/` (`.hlsl`/`.glsl`/`.hook`/`.spv`, ≤ 1 MiB).
+- For managed/native modules, place native shared libraries under `native/<rid>/` (`win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64`, `android-x64`, `android-arm64`), model weights under `models/`, and shaders under `shaders/` (`.hlsl`/`.glsl`/`.hook`/`.spv`, ≤ 1 MiB).
 - Reference `AutoCard.Player.Extensibility.dll` with `Private="false"` — **never** bundle it inside your package.
 
-### 8.2 Four capabilities & interfaces
+### 8.2 Seven capabilities & interfaces
 
-| `capability` | Required permission | Entry interface (`AutoCard.Player.Extensibility`) | Summary & reference |
+| `capability` | Required permission | Entry interface / runtime mode | Summary & reference |
 | --- | --- | --- | --- |
 | `object-audio-sink` | `playback.audio.object_output` | `IObjectAudioSinkProvider` / `IObjectAudioOutputSink` | Receives decoded signed-24-bit object PCM (1–16 signals, 1–160 samples/frame) + 17-field DAMF/ADM 3D metadata events; includes Little-Endian binary frame codec `ObjectAudioBinaryFrameCodec` (magic `AOAF`) for IPC. See `assets/plugins/windows-spatial-audio/`. |
 | `ambient-lighting-sink` | `playback.lighting.read` | `IAmbientLightingSinkProvider` / `IAmbientLightingSink` | Receives `OnLightingFrame(ExtensionAmbientLightingFrame)` callbacks (12/7/12/7 edge RGB + `videoRect`) to drive USB/BLE/LAN light strips. Never block the callback thread. |
 | `video-frame-interpolator` | `playback.video.frame_interpolation` | `IVideoFrameInterpolatorProvider` / `IVideoFrameInterpolatorSession` | Synthesizes an intermediate frame at `TimeStep ∈ (0, 1)` between `PreviousFrame` and `NextFrame` and reports elapsed ms & scene-cut fallback. See [FRAME_INTERPOLATION_PLUGIN_API.md](../development/FRAME_INTERPOLATION_PLUGIN_API.md) *(Chinese)* and `AutoCard.Plugin.RifeInterpolator`. |
 | `video-frame-enhancer` | `playback.video.enhancement` | `IVideoFrameEnhancerProvider` / `IVideoFrameEnhancerSession` | Supports both **GPU zero-copy** (Windows D3D11 Shared NT Handle + `IDXGIKeyedMutex` + matching `AdapterLuid` + `OutputLease`) and **CPU host memory**, preserving SDR/HDR PQ/HLG color info and live parameter updates. See `AutoCard.Plugin.VideoEnhancer`. |
+| `external-media-decoder` | `playback.decoder.external` | **Pure out-of-process Worker Protocol v1** (no `assembly`/`entryType`; `workers/<rid>/`) | Any native language decodes custom video/audio/cinema RAW formats; supports command mode (`probe`/`video`/`audio`/`still`) and persistent `session` NDJSON RPC (single-PID warm seek, hot divisor/pixfmt switch, live `set_params`), all 7 pixel formats (including 4 `BAYER16_*` routed to host Windows D3D11 GPU debayering + exact CPU fallback), custom-extension file open & folder queue admission, companion DLL anti-side-loading verification, and a 3-crash circuit breaker. See [EXTERNAL_DECODER_PLUGIN_API.md](EXTERNAL_DECODER_PLUGIN_API.md). |
+| `audio-lyrics-page` | `playback.audio_page` | `IAudioLyricsPageProvider` / `IAudioLyricsPageSession` | In-process audio lyrics page subscriber and synchronized MainPlayer / DisplayClone style host (zero embedded WebView). See [AUDIO_LYRICS_PAGE_API.md](AUDIO_LYRICS_PAGE_API.md). |
+| `custom-cursor-provider` | `appearance.cursor` | `ICustomCursorProvider` | Reserved custom mouse cursor provider registration (metadata only via `CustomCursorRuntimeRegistry`; no runtime cursor mutation). See [CUSTOM_CURSOR_API.md](CUSTOM_CURSOR_API.md). |
 
 > **Composite capability**: If a `capability: "video-frame-enhancer"` entry type **also implements `IVideoFrameInterpolatorProvider`** and the manifest grants `playback.video.frame_interpolation`, the host registers both capabilities from one plugin (just like the bundled `VideoEnhancer` plugin).
 
-### 8.3 Pure C99 native ABI headers (C / C++ / Rust)
+### 8.3 Three pure C99 native ABI & protocol headers (C / C++ / Rust / Zig)
 
-If your core engine is written in C, C++, or Rust, include the repo's C99 ABI headers directly (every struct starts with `uint32_t struct_size` for forward compatibility):
+If your core engine is written in C, C++, Rust, or Zig, include the repo's C99 headers directly:
 
-1. **Video Frame Interpolation C ABI v1**: [autocard_vfi_abi.h](../../Shared/src/extensions/AutoCard.Player.Extensibility/Native/autocard_vfi_abi.h)
+1. **Video Frame Interpolation C ABI v1**: [autocard_vfi_abi.h](../../Shared/src/extensions/AutoCard.Player.Extensibility/Native/autocard_vfi_abi.h) (every struct starts with `uint32_t struct_size`)
    - Required exports: `ac_vfi_get_abi_version`, `ac_vfi_probe`, `ac_vfi_create`, `ac_vfi_interpolate`, `ac_vfi_set_param`, `ac_vfi_reset`, `ac_vfi_destroy`.
 2. **Video Frame Enhancement C ABI v1**: [autocard_venh_abi.h](../../Shared/src/extensions/AutoCard.Player.Extensibility/Native/autocard_venh_abi.h)
    - Required exports: `ac_venh_get_abi_version`, `ac_venh_probe`, `ac_venh_create`, `ac_venh_update_param`, `ac_venh_enhance_gpu`, `ac_venh_release_gpu_slot`, `ac_venh_enhance_cpu`, `ac_venh_reset`, `ac_venh_destroy`.
+3. **External Media Decoder Out-of-Process Wire Protocol v1**: [autocard_extdec_protocol.h](../../Shared/src/extensions/AutoCard.Player.Extensibility/Native/autocard_extdec_protocol.h)
+   - Defines the 56-byte little-endian `ac_extdec_frame_header` (magic `ACDF`, C11 `_Static_assert`), 16-byte `ac_extdec_clock_packet`, 7 `ac_extdec_pixel_format` values (`BGRA8`, `RGBA16_UNORM`, `RGBA16_FLOAT`, `BAYER16_{RGGB,BGGR,GRBG,GBRG}`), structured `stderr` error codes `1001..1006`, and environment variable macros; hard caps include **64 KiB** per NDJSON control line and **4096 chars** per `stderr` line. Full reference in [EXTERNAL_DECODER_PLUGIN_API.md](EXTERNAL_DECODER_PLUGIN_API.md).
 
 **Three practical native-library tips**:
 - The host already handles review-safe bypasses (paused, frame-stepping, frame capture, non-1x speed, high-fps sources, and consecutive frame-budget cooldowns), so just report honest capabilities and timings.
@@ -973,7 +997,8 @@ Don't dump the whole repo into context. Attach **2–3 focused files** matching 
 | Online metadata / lyrics source (API v2 JS) | This guide + [assets/plugins/online-metadata/scripts/main.js](../../assets/plugins/online-metadata/scripts/main.js) as a working reference |
 | AutoLibrary server plugin (API v3) | This guide + [LibraryServerPlugins.cs](../../Shared/src/library/AutoCard.Library.Protocol/LibraryServerPlugins.cs) (+ [LibraryMultimodalSearch.cs](../../Shared/src/library/AutoCard.Library.Protocol/LibraryMultimodalSearch.cs) for multimodal) |
 | Standalone Python multimodal server | Section 7 of this guide + [examples/multimodal-search-python/server.py](examples/multimodal-search-python/server.py) |
-| AutoPlay player module (API v4) | This guide + the matching `Extension*.cs` contract + `autocard_vfi_abi.h` or `autocard_venh_abi.h` |
+| AutoPlay player managed / native module (API v4) | This guide + the matching `Extension*.cs` contract + `autocard_vfi_abi.h` or `autocard_venh_abi.h` |
+| AutoPlay out-of-process external decoder (API v4) | [EXTERNAL_DECODER_PLUGIN_API.md](EXTERNAL_DECODER_PLUGIN_API.md) + [autocard_extdec_protocol.h](../../Shared/src/extensions/AutoCard.Player.Extensibility/Native/autocard_extdec_protocol.h) + [package.schema.json](package.schema.json) |
 | AutoCard Toolbox plugin | Section 9 of this guide + [examples/toolbox-sample/SampleTool.cs](examples/toolbox-sample/SampleTool.cs) |
 
 ### 11.2 Copy-paste prompt templates
@@ -1021,18 +1046,31 @@ Requirements:
 - Bind brushes with DynamicResource for light/dark theme compatibility.
 ```
 
-### 11.3 Ten common mistakes AI makes (quick checklist)
+**Template 5: API v4 out-of-process external media decoder (C / C++ / Rust / Zig)**
+
+```text
+Using the AutoPlay External Media Decoder Plugin spec (API v4 external-media-decoder / Wire Protocol v1) and autocard_extdec_protocol.h, build an out-of-process .autoplayex decoder plugin for <target format>:
+- schemaVersion: 4, apiMajor: 4; permissions: ["playback.decoder.external"] (plus "ui.panel" if adding a control panel); omit assembly and entryType
+- Place the worker binary and all private companion shared libraries under workers/win-x64/ (entry must end in .exe, zero script files allowed on any RID) and hash every file in manifest.files with 64-hex SHA-256; if matching .mxf, declare mxfPictureEssenceUls or magicBytes and keep fallbackOnly: true
+- #include "autocard_extdec_protocol.h" directly; implement probe / video / still (plus optional audio and persistent session NDJSON RPC — flush stdout immediately after every reply and keep lines <= 64 KiB)
+- For camera RAW sensor data, emit bayer16_{rggb,bggr,grbg,gbrg} frames with color side-data JSON so the host's Windows D3D11 GPU debayer shader handles demosaicing
+- Include build instructions and a Python packager script (presets/default.json must be {"name":"Default"} without a theme field).
+```
+
+### 11.3 Twelve common mistakes AI makes (quick checklist)
 
 1. **Inventing fields or leaving trailing commas**: The `.autoplayex` JSON loader rejects unknown properties, duplicate keys, comments, and trailing commas.
-2. **Missing a file in `manifest.files`**: Even an extra `README.md` not hashed in `manifest.files` makes the whole ZIP fail validation.
+2. **Missing a file in `manifest.files`**: Even an extra `README.md` or an unhashed companion `.dll` under `workers/<rid>/` makes package inspection or worker launch fail.
 3. **Low contrast grays**: AI-picked `secondaryText` colors often dip below 4.5:1 — check contrast ratios before packaging.
 4. **Loopback calls hitting a local proxy or missing `X-Operation-Id`**: Always disable proxy lookup for `127.0.0.1` and attach a fresh UUID on every POST.
 5. **Calling `fetch` or `setTimeout` inside API v2 JS**: The Jint sandbox uses `AutoCard.request` and `AutoCard.delay`, not browser or Node globals.
 6. **Bundling host DLLs**: Never copy `AutoCard.Player.Extensibility.dll`, `AutoCard.Library.Protocol.dll`, `AutoCard.Core.dll`, `AutoCard.Toolbox.Abstractions.dll`, `Avalonia*`, or `FluentAvalonia*` into your plugin output.
-7. **Trusting older JSON Schemas blindly**: [package.schema.json](package.schema.json) and [openapi.json](openapi.json) still lag slightly behind 1.18.5 runtime additions (30-band EQ, channel balance, LUFS, DSD1024, `thirdPartyComponents`, `library.multimodal_search`). Follow this guide when they differ.
+7. **Assuming Schemas cover every incremental DSP/runtime rule**: [package.schema.json](package.schema.json) and [openapi.json](openapi.json) are synced with all 26 permissions, 27 loopback paths, `externalDecoderWorker`, `audioLyricsPage`, and `cursorScheme`, while incremental DSP options (30-band EQ, channel balance, LUFS, DSD1024) and runtime constraints follow this guide.
 8. **Copying old `server.py` field names verbatim for Multimodal HTTP API v1**: Match 1.18.5's live wire fields (`id`/`mime`, `embeddings`/`results`, `text_embed`/`audio_text_embed`) as noted in Section 7 so you don't hit HTTP 422.
 9. **Looking for a Toolbox "Refresh" button**: AutoCard scans `tools/toolbox/` once on first Toolbox visit per launch — restart AutoCard after copying files in.
 10. **Uncaught C++ exceptions or unsafe DLL teardown**: Wrap every `extern "C"` export in `try/catch (...)` and stop threads/GPU resources cleanly before unload.
+11. **Shipping scripts under `workers/`, omitting `.mxf` match rules, or adding `theme` to `presets/default.json`**: Scripts (`.bat`/`.cmd`/`.ps1`/`.sh`/`.py`/etc.) are rejected under `workers/` on every RID, `.mxf` requires `mxfPictureEssenceUls` or `magicBytes`, and packages without `appearance.theme` must keep `presets/default.json` to `{"name":"Default"}`.
+12. **Forgetting `fflush(stdout)` in `session` mode or writing binary frames in text mode**: Buffered `stdout` stalls NDJSON RPC until timeout, and Windows text-mode `stdout` corrupts binary ACDF headers by translating `\n` to `\r\n`.
 
 ---
 
@@ -1041,6 +1079,9 @@ Requirements:
 - **Guides**:
   - [Extensions Directory Overview (English)](README.en.md) · [中文入口](README.md) · [中文完整指南](API_DEVELOPER_GUIDE.md)
   - [Live Lyrics API](LYRIC_API.md) *(Chinese)*
+  - [Open Audio Lyrics Page API (`playback.audio_page`)](AUDIO_LYRICS_PAGE_API.md) *(Chinese)*
+  - [Reserved Custom Mouse Cursor API (`appearance.cursor`)](CUSTOM_CURSOR_API.md) *(Chinese)*
+  - [AutoPlay External Media Decoder Plugin Guide (API v4 Out-of-Process Protocol v1)](EXTERNAL_DECODER_PLUGIN_API.md) *(Chinese)*
   - [JavaScript Provider API v2](SCRIPT_API_V2.md) *(Chinese)*
   - [Third-Party Metadata Mapping Reference](provider-mapping.md) *(Chinese)*
   - [AutoLibrary Multimodal Inference HTTP API v1](MULTIMODAL_INFERENCE_API_V1.md) *(Chinese)*
@@ -1048,8 +1089,8 @@ Requirements:
   - [AutoPlay Frame Interpolation Plugin Guide (API v4 / C ABI v1)](../development/FRAME_INTERPOLATION_PLUGIN_API.md) *(Chinese)*
   - [AutoCard Toolbox Extension Spec (API v2.0)](TOOLBOX_EXTENSION_SPEC.md) *(Chinese)*
 - **Machine-readable contracts & C headers**:
-  - [openapi.json](openapi.json) · [package.schema.json](package.schema.json) · [metadata.schema.json](metadata.schema.json) · [toolbox-manifest.schema.json](toolbox-manifest.schema.json)
-  - [autocard_vfi_abi.h](../../Shared/src/extensions/AutoCard.Player.Extensibility/Native/autocard_vfi_abi.h) · [autocard_venh_abi.h](../../Shared/src/extensions/AutoCard.Player.Extensibility/Native/autocard_venh_abi.h)
+  - [openapi.json](openapi.json) · [package.schema.json](package.schema.json) · [metadata.schema.json](metadata.schema.json) · [toolbox-manifest.schema.json](toolbox-manifest.schema.json) · [plugin-catalog.schema.json](plugin-catalog.schema.json)
+  - [autocard_vfi_abi.h](../../Shared/src/extensions/AutoCard.Player.Extensibility/Native/autocard_vfi_abi.h) · [autocard_venh_abi.h](../../Shared/src/extensions/AutoCard.Player.Extensibility/Native/autocard_venh_abi.h) · [autocard_extdec_protocol.h](../../Shared/src/extensions/AutoCard.Player.Extensibility/Native/autocard_extdec_protocol.h)
 - **Examples & bundled references**:
   - [examples/](examples/README.md) (`soft-player`, `toolbox-sample`, `multimodal-search-python`, `build-example.py`, `read-current.py`)
   - Official reference source under `assets/plugins/` (`audio-effects`, `online-metadata`, `video-enhancer`, `windows-spatial-audio`, `squeezelite-terminal`, `multimodal-search`) and `Shared/src/plugins/`.

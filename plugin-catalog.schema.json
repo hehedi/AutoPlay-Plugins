@@ -55,6 +55,8 @@
         "license": { "type": "string", "minLength": 1, "maxLength": 64 },
         "iconPath": { "type": "string", "minLength": 1, "maxLength": 512 },
         "iconGlyph": { "type": "string", "minLength": 1, "maxLength": 1 },
+        "readmePath": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "localizedReadmePaths": { "$ref": "#/$defs/localizedMap" },
         "homepageUrl": { "type": "string", "pattern": "^https://.+" },
         "repositoryUrl": { "type": "string", "pattern": "^https://.+" },
         "tags": {

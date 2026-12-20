@@ -17,3 +17,5 @@ AutoPlay 与 AutoLibrary 复用插件设置页授权的回环 API。请求须同
 例如，一行原文在 33.920 秒开始，三个词分别在 33.920、34.620 和 35.190 秒进入，最后一个词在 38.180 秒结束。整曲播放且没有偏移时，35.190 秒的 currentWord 为 2，38.180 秒起该行不再是当前唱句；下一句尚未开始时 lines 为空。想读取完整歌词页时可分别请求首页和后续页，读到所有 total 行即可停止。现有的[本机只读请求示例](examples/read-current.py)也适用于这些端点，将其中的请求路径改为 /v1/playback/lyrics/current 即可。
 
 行、逐字时间轴和剪辑起点的设计参考了 [Folia 歌词 API](https://github.com/chthollyphile/folia-major/blob/main/docs/lyric-api.md)。两者使用各自的授权、地址和字段约定。
+
+> **进阶完整音频歌词页与主/副屏对齐**：如果你还需要专辑封面二进制流、音频波形、自适应调色板、TTML 注音/双人对唱/间奏空隙、SSE 实时推送以及与副屏克隆窗口（DisplayClone）同步的声明式样式覆盖（零嵌入式 WebView），请参阅 [AUDIO_LYRICS_PAGE_API.md](AUDIO_LYRICS_PAGE_API.md)（权限 `playback.audio_page`，OpenAPI v1.4.0）。

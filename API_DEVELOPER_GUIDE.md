@@ -4,7 +4,7 @@
 
 > 适用版本：**1.18.5**（.NET 10.0 / SDK `10.0.400` · Avalonia `12.1.2` · FluentAvalonia `3.1.0` · Jint `4.17.0`）
 >
-> 配套契约与示例：[OpenAPI (v1.2.0)](openapi.json) · [插件包 Schema](package.schema.json) · [元数据字段 Schema](metadata.schema.json) · [工具箱清单 Schema](toolbox-manifest.schema.json) · [可运行示例](examples/README.md)
+> 配套契约与示例：[OpenAPI (v1.4.0)](openapi.json) · [插件包 Schema](package.schema.json) · [元数据字段 Schema](metadata.schema.json) · [开放音频歌词页 API](AUDIO_LYRICS_PAGE_API.md) · [自定义鼠标指针预留 API](CUSTOM_CURSOR_API.md) · [外部媒体解码器 API (v4)](EXTERNAL_DECODER_PLUGIN_API.md) · [工具箱清单 Schema](toolbox-manifest.schema.json) · [可运行示例](examples/README.md)
 
 这份指南整理了 AutoCard、AutoPlay 和 AutoLibrary 目前对外开放的全部接口和插件开发方式。不管你是想自己动手改个界面、接一个在线刮削源、写个音频/视频处理模块、给 AutoCard 工具箱添个小工具，还是打算把文档直接丢给 AI 让它帮你出代码，从这里就能找到对应的入口和完整细节。
 
@@ -22,13 +22,15 @@
 | --- | --- | --- | --- |
 | 换配色、背景、圆角、控件样式、85 个界面图标、布局或歌词样式 | AutoPlay / AutoLibrary（主题部分自动同步到 AutoCard） | **API v1（声明式）** | 纯 JSON + PNG/JPEG 图片，不用写代码 |
 | 给播放器加一个原生 Fluent 风格浮动参数面板和底部工具栏按钮 | AutoPlay / AutoLibrary | **API v1 / v4 + `ui.panel`** | 一份 `panels/*.json` 声明文件 |
-| 写桌面歌词、外设屏幕条灯、播放控制器、弹幕层、音频 DSP 调音或资产库资料补全工具 | AutoPlay / AutoLibrary | **API v1（本机回环 HTTP / SSE）** | 任意语言（Python / Node / Go / C# 等）调 `127.0.0.1` 接口 |
+| 写桌面歌词、Web 风格外部音频歌词页（与主/副屏同步）、外设屏幕条灯、播放控制器、弹幕层、音频 DSP 调音或资产库资料补全工具 | AutoPlay / AutoLibrary | **API v1（本机回环 HTTP / SSE）** | 任意语言（Python / Node / Go / C# 等）调 `127.0.0.1` 接口（宿主不内置 WebView），详见 [AUDIO_LYRICS_PAGE_API.md](AUDIO_LYRICS_PAGE_API.md) |
+| 预留自定义鼠标指针主题/提供方契约（仅声明与元数据登记，暂不改运行时光标） | AutoPlay / AutoLibrary | **API v1 / v2 / v4（`appearance.cursor`）** | `cursors/*.json|cur|ani` 或 `ICustomCursorProvider`，详见 [CUSTOM_CURSOR_API.md](CUSTOM_CURSOR_API.md) |
 | 给资产库加自定义分类/远端片单（如漫画、Emby、在线歌单）和缩略图角标 | AutoLibrary | **API v1（`library.sections`）** | `manifest.json` 声明 + 可选 HTTP 推送条目 |
 | 接入新的在线音乐、影视、歌词或封面资料站 | AutoPlay / AutoLibrary | **API v2（受限 JavaScript）** | UTF-8 JS 脚本，跑在内置 Jint 沙箱里 |
 | 给 AutoLibrary 服务端加新的网络播放终端协议（如 SlimProto / Squeezelite） | AutoLibrary 服务端 | **API v3（服务端插件）** | C# `.dll`，实现 `ILibraryServerPlugin` |
 | 给 AutoLibrary 服务端加内置本地多模态搜图/搜音频/OCR/ASR 引擎 | AutoLibrary 服务端 | **API v3（服务端多模态插件）** | C# `.dll` + 可选原生推理库与模型权重 |
 | 用 Python / ONNX / 独立 GPU 主机给 AutoLibrary 提供多模态搜索 | AutoLibrary 服务端 | **多模态推理 HTTP API v1** | 写一个实现 7 个 HTTP 端点的服务，不用打包 `.autoplayex` |
 | 接入空间对象音频输出、氛围灯硬件、视频实时插帧或视频实时画面增强 | AutoPlay | **API v4（播放器托管/原生模块）** | C# `.dll`，可选配 C/C++/Rust 原生库（支持 C ABI v1） |
+| 接入自定义视频、音频或电影机 RAW 外部解码器（任意语言独立进程，不向宿主加载 DLL） | AutoPlay / AutoCard / AutoLibrary | **API v4（独立进程外部解码器 `external-media-decoder`）** | C/C++/Rust/Go/Zig/NativeAOT 原生可执行文件（放 `workers/<rid>/`，支持 C99 协议头 `autocard_extdec_protocol.h` 与宿主 D3D11 GPU 去拜耳），详见 [EXTERNAL_DECODER_PLUGIN_API.md](EXTERNAL_DECODER_PLUGIN_API.md) |
 | 给 AutoCard「工具箱」加一个独立功能页（如媒体体检、批量处理、导出辅助） | AutoCard | **Toolbox API v2.0** | C# `.dll` + `toolbox-manifest.json`，复用 Avalonia 界面 |
 | 只想加几个调色 LUT、翻译一门界面语言、换字体或换自定义 FFmpeg | 全部 | **免代码目录定制** | 往对应目录放文件或改设置，见[第九节](#九autocard-工具箱扩展与免代码定制) |
 
@@ -53,13 +55,14 @@
 - **社区插件（不带 `signature.json`，或用第三方自定义密钥签名）**：完全可以正常安装和使用，只是会在权限确认后**多弹一次安全提示框**，提醒用户只安装自己信任的来源。
 - 如果 `signature.json` 格式损坏、和 `manifest.json` 摘要对不上，或伪造官方 `keyId`，安装包会被直接拒绝。
 
-### 2.3 三档隔离等级
+### 2.3 四档隔离等级
 
 写插件前最好先知道自己的代码跑在哪里：
 
 1. **API v1（纯 JSON + 回环 HTTP）**：宿主进程里不跑任何第三方代码，所有颜色、SVG 路径、图片头、数值范围都会先校验，隔离最彻底。
 2. **API v2（Jint JS 沙箱）**：没有 `eval` / `Function`、没有反射、不能碰本地文件系统，只能访问 `manifest.json` 里登记过的公开 HTTPS 域名，并有内存、语句数和超时兜底。
-3. **API v3 / v4 / AutoCard 工具箱（进程内 `.dll` 与原生库）**：虽然放在独立的 `AssemblyLoadContext` 里加载，且有 SHA-256 和路径防穿越检查，但本质上仍是跑在宿主进程里的托管/原生代码，具备和主程序一样的系统权限。发给别人用时请务必把源码、依赖和许可说明写清楚。
+3. **API v4 外部媒体解码器（独立子进程 Worker）**：不向宿主进程加载任何 `.NET` 程序集或原生 DLL；Worker 在独立子进程运行（Windows 绑定单进程 Job Object + 内存硬限，POSIX 回收进程组），每次启动前实时复核主程序与全部伴随库 SHA-256 及非重解析点，通过私有命名管道 / Unix Socket 传输帧数据，连续 3 次异常自动熔断停用。
+4. **API v3 / 其余 API v4 / AutoCard 工具箱（进程内 `.dll` 与原生库）**：虽然放在独立的 `AssemblyLoadContext` 里加载，且有 SHA-256 和路径防穿越检查，但本质上仍是跑在宿主进程里的托管/原生代码，具备和主程序一样的系统权限。发给别人用时请务必把源码、依赖和许可说明写清楚。
 
 ### 2.4 明确不开放的边界
 
@@ -69,6 +72,8 @@
 - 全库一键枚举接口、直接改写原始音视频文件的接口、完整播放历史；
 - 宿主凭据、设备私钥、其他插件的令牌或私有数据目录；
 - Avalonia 内部控件树（AutoCard 工具箱标准 `Control` 除外）、内部 ViewModel、DI 容器、任意 FFmpeg 命令行透传、未声明的 GPU 裸指针或厂商 SDK 句柄；
+- **不内置嵌入式 WebView / 浏览器 / HTML/CSS/JS 运行时**：外部 Web 风格音频歌词页请使用回环 HTTP + SSE 接口在外部渲染，原生页仅接受受限 `--ap-*` 变量令牌；
+- **操作系统全局鼠标指针与播放自动隐藏光标保护**：自定义鼠标指针接口当前仅作预留（`cursor_api_reserved`），严禁 `hidden` 槽位与全局系统光标覆盖；
 - **源相机存储卡原件保护**：任何插件、脚本或工具箱工具都不能删除、移动、重命名或修改源相机存储卡里的原始文件。删源只归 AutoCard 导卡核心在满足六项校验并经用户确认后执行。
 
 ---
@@ -91,12 +96,13 @@
 
 | 版本 | `schemaVersion` / `apiMajor` | 必选块 | 权限上限 | 压缩包 / 展开 / 单文件上限 | ZIP 条目 / `files` 上限 | 允许额外目录 |
 | --- | --- | --- | --- | --- | --- | --- |
-| **v1** | `1` / `1` | 无 | 6 | 16 MiB / 32 MiB / 8 MiB | 144 / 128 | `presets/`、`themes/`、`layouts/`、`assets/`、`panels/`、`locales/`、`docs/` |
+| **v1** | `1` / `1` | 无 | 6 | 16 MiB / 32 MiB / 8 MiB | 144 / 128 | `presets/`、`themes/`、`layouts/`、`audio-pages/`（需 `playback.audio_page`/`appearance.lyrics`）、`cursors/`（需 `appearance.cursor`）、`assets/`、`panels/`、`locales/`、`docs/` |
 | **v2** | `2` / `2` | `script` | 9 | 16 MiB / 32 MiB / 8 MiB | 144 / 128 | 同上 + `scripts/*.js`（≤512 KiB）、`data/*.json`（≤512 KiB） |
 | **v3（终端）** | `3` / `3` | `serverModule` | 6 | 16 MiB / 32 MiB / 8 MiB | 80（服务端）/ 128 | `modules/*.dll`、`presets/`、`data/`、`docs/*.md`、`assets/` |
 | **v3（多模态）** | `3` / `3` | `serverModule` + `library.multimodal_search` | 6 | **2 GiB / 4 GiB / 1.5 GiB** | 160 / 128 | 同上 + `native/`、`models/`（支持流式校验与上传） |
-| **v4（常规）** | `4` / `4` | `playerModule`（`object-audio-sink` / `ambient-lighting-sink`） | 6 | 16 MiB / 32 MiB / 8 MiB | 144 / 128 | `modules/*.dll`、`data/`、`presets/`、`panels/`、`locales/`、`docs/`、`assets/` |
+| **v4（常规）** | `4` / `4` | `playerModule`（`object-audio-sink` / `ambient-lighting-sink` / `audio-lyrics-page` / `custom-cursor-provider`） | 6 | 16 MiB / 32 MiB / 8 MiB | 144 / 128 | `modules/*.dll`、`data/`、`presets/`、`audio-pages/`、`cursors/`、`panels/`、`locales/`、`docs/`、`assets/` |
 | **v4（视频原生）** | `4` / `4` | `playerModule`（`video-frame-interpolator` / `video-frame-enhancer`） | 6 | **64 MiB / 96 MiB / 32 MiB** | 144 / 128 | 同上 + `native/`（≤32 MiB）、`models/`（≤32 MiB）、`shaders/`（≤1 MiB） |
+| **v4（外部解码器）** | `4` / `4` | `playerModule`（`external-media-decoder` + `decoderWorker`，可省 `assembly`/`entryType`） | 6 | **64 MiB / 96 MiB / 32 MiB** | 144 / 128 | `workers/<rid>/*`（≤32 MiB，严禁脚本，Windows 入口须 `.exe`）、`presets/`、`panels/`、`data/`、`locales/`、`docs/`、`assets/`、`native/`、`models/`、`shaders/` |
 
 > 补充限制：包内静态图片（`assets/*.png|*.jpg|*.jpeg`）最多 **96 张**、压缩总体积 ≤ 8 MiB、单图边长 ≤ 4096 且像素 ≤ 4,194,304、全部图片总像素 ≤ 8,388,608；不接受 SVG 文件、APNG 或动态图。`manifest.json` 常规上限 64 KiB（服务端流式包上限 256 KiB）；`panels/*.json` 上限 256 KiB；`docs/*.txt|*.md` 上限 256 KiB；`locales/*.json` 上限 1 MiB。客户端最多同时安装 **64** 个扩展、同时启用 **16** 个。
 
@@ -148,22 +154,24 @@
 - **`script` / `serverModule` / `playerModule`**：分别对应 v2 / v3 / v4，三者互斥。
 - **`thirdPartyComponents` / `thirdPartyNoticeFile`**（可选，v1～v4 通用）：最多 32 个组件条目；指向的 `docs/*.txt` 或 `docs/*.md` 会和组件表一起在软件的「插件关于」弹窗里展示。*(注意：在 v3 服务端校验中，目前服务端白名单只放行 `docs/*.md`、不放行 `docs/*.txt` 和 `locales/*.json`，写 v3 插件时许可文档请用 `.md` 后缀。)*
 
-### 3.4 全部 23 个权限一览
+### 3.4 全部 26 个权限一览
 
 | 权限 | 可用版本 | 解锁的能力 |
 | --- | --- | --- |
 | `session.read` | v1, v2 | `GET /v1/session`（不含文件路径）；是 `metadata.propose` 和 `/v1/playback/lyrics*` 的前置权限 |
-| `playback.control` | v1 | `POST /v1/commands`（播放、暂停、定位、音量、上下曲） |
-| `playback.subtitles.read` | v1 | `GET /v1/playback/subtitles`；配合 `session.read` 解锁实时歌词端点 |
+| `playback.control` | v1 | `POST /v1/commands`（播放、暂停、定位、音量、上下曲，以及音频歌词开关 `toggle-lyrics`/`show-lyrics`/`hide-lyrics`） |
+| `playback.subtitles.read` | v1 | `GET /v1/playback/subtitles`；配合 `session.read` 解锁实时歌词与只读音频歌词页端点 |
 | `playback.audio.read` | v1 | `GET /v1/playback/audio`（有界 PCM）和只读 `GET /v1/playback/audio/dsp` |
 | `playback.audio.dsp` | v1 | 读写 `/v1/playback/audio/dsp`，以及绑定音频 DSP 控制面板 |
+| `playback.audio_page` | v1, v4 | 开放音频歌词页全套回环 HTTP/SSE 端点（`/v1/playback/audio-page*`）、声明式 `audio-pages/*.json` 外观（含白名单 `--ap-*` 变量，同步主/副屏）及 v4 `audio-lyrics-page` 提供方；不触发全局主题互斥 |
 | `playback.video.read` | v1 | `GET /v1/playback/video`（视频分辨率、帧率、色彩资料） |
 | `playback.video.overlay` | v1 | `POST /v1/playback/overlay`（本地视频定时纯文本/弹幕叠加） |
 | `playback.lighting.read` | v1, v4 | `GET /v1/playback/lighting`、SSE 实时流 `/v1/playback/lighting/stream`，以及 v4 氛围灯模块 |
 | `metadata.propose` | v1, v2 | 在 `/v1/session` 中返回编辑字段与版本，并通过 `POST /v1/metadata/proposals` 提交待审核建议（需同申 `session.read` + `autolibrary`） |
 | `appearance.theme` | v1, v2 | 主题配色、图标、控件与窗口外观；启用后会出现在「设置 → 主题」列表 |
 | `appearance.layout` | v1, v2 | 预定义布局区域与组合规则 |
-| `appearance.lyrics` | v1, v2 | 歌词字号、对齐、行距和动效 |
+| `appearance.lyrics` | v1, v2 | 歌词字号、对齐、行距、动效，以及调用 `POST /v1/playback/audio-page/style` |
+| `appearance.cursor` | v1, v2, v4 | 自定义鼠标指针预留契约：`cursors/*.json|cur|ani` 校验、`/v1/appearance/cursor` 只读元数据登记及 v4 `custom-cursor-provider`（当前版本返回 `cursor_api_reserved`，不改运行时光标、不触发全局主题互斥） |
 | `tips.append` | v1, v2 | `POST /v1/tips` 追加每日提醒纯文本 |
 | `ui.panel` | v1, v2, v4 | 声明 `controlPanel` 浮动控制面板与 `toolbarActions` 工具栏按钮 |
 | `library.sections` | v1, v2 | 注册资产库自定义分区、缩略图角标与推送远端条目（需 `autolibrary`） |
@@ -175,6 +183,7 @@
 | `playback.audio.object_output` | v4 | 接收解码后的原始空间对象音频与 3D 元数据并负责渲染输出 |
 | `playback.video.frame_interpolation` | v4 | 接入实时视频插帧管线，以及绑定插帧控制面板 |
 | `playback.video.enhancement` | v4 | 接入实时视频画面增强管线，以及绑定画面增强控制面板 |
+| `playback.decoder.external` | v4 | 在独立受控子进程运行外部媒体解码器 Worker（`external-media-decoder`），只读解码视频/音频/静帧并支持绑定外部解码器控制面板与常驻会话热调参 |
 
 ### 3.5 插件内置多语言（`locales/`）
 
@@ -216,9 +225,9 @@ import hashlib, json, sys, zipfile
 from pathlib import Path
 
 ALLOWED_ROOTS = (
-    "presets/", "themes/", "layouts/", "assets/",
+    "presets/", "themes/", "layouts/", "audio-pages/", "cursors/", "assets/",
     "panels/", "locales/", "docs/", "scripts/",
-    "data/", "modules/", "native/", "models/", "shaders/"
+    "data/", "modules/", "workers/", "native/", "models/", "shaders/"
 )
 
 src = Path(sys.argv[1]).resolve(strict=True)
@@ -305,7 +314,7 @@ API v1 是门槛最低、覆盖面最广的一套，分成四个互相独立的�
 - **`toolbarActions`**（最多 4 项）：
   - `id`、`slot`（`"footer.center"`、`"footer.trailing"` 或 `"subtitle.menu"` 字幕右键菜单槽位）、`label`（≤40）、`tooltip`（≤160）、`iconSlot` 或 `iconPath`、`compactIconOnly`（默认 `true`，窄窗自动收成图标）、`panelId`（对应面板 `id`）、`mediaTypes`（可选 `["video"|"photo"|"audio"]`，省略时按插件能力推断）。
 - **`panels/*.json` 核心结构**：
-  - 顶层：`id`、`title`、`subtitle?`、`binding`（支持 `"playback.audio.dsp"`、`"playback.video.frame_interpolation"`、`"playback.video.enhancement"`、`"playback.subtitles.read"`，必须同步声明在 `manifest.permissions`）、`width`（`480..1120`）、`height`（`400..960`）、`navigation`（`"stack"` 纵向堆叠或 `"tabs"` 分页签）、`masterToggle?`（右上角总开关）、`panelPresets?`（绑定到某个下拉 `select` 键，自动提供保存/管理整窗自定义预设，可用 `excludedKeys` 排除分屏对比等瞬时键）、`sections`（1～12 个）。
+  - 顶层：`id`、`title`、`subtitle?`、`binding`（支持 `"playback.audio.dsp"`、`"playback.video.frame_interpolation"`、`"playback.video.enhancement"`、`"playback.decoder.external"`、`"playback.subtitles.read"`，必须同步声明在 `manifest.permissions`；绑定 `"playback.decoder.external"` 时调参会实时热广播至活跃常驻会话，且工具栏入口默认仅在视觉媒体显示并支持面板高亮）、`width`（`480..1120`）、`height`（`400..960`）、`navigation`（`"stack"` 纵向堆叠或 `"tabs"` 分页签）、`masterToggle?`（右上角总开关）、`panelPresets?`（绑定到某个下拉 `select` 键，自动提供保存/管理整窗自定义预设，可用 `excludedKeys` 排除分屏对比等瞬时键）、`sections`（1～12 个）。
   - **分区 `sections[]`**：
     - `layout` 支持 6 种：`"vertical-eq"`（垂直推子，绑 `playback.audio.dsp` 时宿主自动叠画实时频谱电平条和 ±15 dB 刻度，还可配 `channelModeKey`/`perChannelKeyPrefix`/`maxChannels` 切换 1～8 独立声道）、`"grid-sliders"`（三列滑块网格）、`"mixer-faders"`（多轨垂直调音台）、`"compact-grid"`（紧凑表单）、`"settings-form"`（带说明行的设置表）、`"subtitle-browser"`（独立虚拟化字幕浏览、检索与跳转窗口，配合 `playback.subtitles.read` 使用）。
     - `toggleKey`/`toggleDefault`/`statusOn`/`statusOff` 控制分区开关和状态灯；`presetBarMode` 支持 `"buttons"`（快捷预设按钮）和 `"managed"`（重置 + 下拉菜单 + 保存自定义预设）；每分区最多 48 控件，整面板最多 128 控件。
@@ -335,7 +344,7 @@ API v1 是门槛最低、覆盖面最广的一套，分成四个互相独立的�
 
 ---
 
-### 4.4 本机回环 HTTP / SSE 接口（全部 20 条端点）
+### 4.4 本机回环 HTTP / SSE 接口（全部 27 条路径 / 29 项操作）
 
 启用带相应权限的插件后，在「设置 → 插件」点开该插件的「API 连接信息」，可以看到当前窗口的回环地址 `http://127.0.0.1:<随机端口>/` 和该插件专属的 Bearer 令牌。每次重启、重启用、更新或卸载后旧令牌都会立刻作废。
 
@@ -344,32 +353,41 @@ API v1 是门槛最低、覆盖面最广的一套，分成四个互相独立的�
 - **请求头**：所有请求带 `Authorization: Bearer <token>` 和精确匹配的 `Host: 127.0.0.1:<port>`。不支持 CORS，浏览器跨源带 `Origin` 会返 `403 cross_origin_denied`；调用客户端务必**禁用系统代理**直连 `127.0.0.1`。
 - **HTTP/1.1 精简约束**：仅支持 `GET` 和 `POST`，路由不支持查询参数（路径含 `?`、`%`、`#`、`:`、`\` 会直接返 `400 invalid_http`）；不支持 `Transfer-Encoding: chunked` 和 `Content-Encoding`；请求头总计 ≤ 8 KiB（3 秒读完）。
 - **POST 必填项**：必须带 `Content-Type: application/json`、`Content-Length` 和 `X-Operation-Id: <标准D格式UUID>`。同扩展 + 同 UUID 在 **120 秒** 内自动幂等去重；同一个 UUID 换了正文会返 `409 operation_id_reused`。去重池上限：单扩展 **32 条**、整窗口 **256 条**。
-- **并发、超时与限速**：单窗口最多 **8** 条并发连接；普通请求超时 **10 秒**；速率上限为**单扩展 8 req/s、整窗口 32 req/s**（常规状态同步建议 1～2 次/秒）。`/v1/playback/lighting/stream` 不计入每秒频控，单独限最多 **4** 条并发流（15 秒发 `: keepalive`，单次写入超时 5 秒）。
+- **并发、超时与限速**：单窗口最多 **8** 条并发连接；普通请求超时 **10 秒**；速率上限为**单扩展 8 req/s、整窗口 32 req/s**（常规状态同步建议 1～2 次/秒）。`/v1/playback/lighting/stream` 与 `/v1/playback/audio-page/stream` 不计入每秒频控，各自单独限最多 **4** 条并发流（15 秒发 `: keepalive`，单次写入超时 5 秒）。
 
-#### 全部 20 条端点总表
+#### 全部 27 条路径 / 29 项操作总表
 
 | # | 方法与路径 | 所需权限 | 正文上限 | 用途 |
 | --- | --- | --- | --- | --- |
-| 1 | `GET /v1/capabilities` | 有效令牌 | — | 查当前权限、`apiMajor=1`/`apiMinor=2`、`hostVersion`、`sessionToken`、Dolby MFT 能力与氛围灯区数 |
+| 1 | `GET /v1/capabilities` | 有效令牌 | — | 查当前权限、`apiMajor=1`/`apiMinor=4`、`hostVersion`、`sessionToken`、Dolby MFT 能力、氛围灯区数、`audioLyricsPage` 与 `customCursor` 预留摘要 |
 | 2 | `GET /v1/session` | `session.read` | — | 当前播放/选中摘要（无 `metadata.propose` 时自动隐藏 `metadata`/`metadataVersion`/`metadataKind`） |
-| 3 | `GET /v1/playback/lyrics` | `session.read` + `playback.subtitles.read` | — | 第一页歌词与播放时钟（每页 ≤ 32 行）；详见 [LYRIC_API.md](LYRIC_API.md) |
-| 4 | `GET /v1/playback/lyrics/current` | `session.read` + `playback.subtitles.read` | — | 当前唱句、当前词和词内进度 `0..1`（做桌面歌词轮询这个） |
-| 5 | `GET /v1/playback/lyrics/page/{page}` | `session.read` + `playback.subtitles.read` | — | 读取第 `page` 页歌词（`0..20000`） |
-| 6 | `GET /v1/playback/subtitles` | `playback.subtitles.read` | — | 当前字幕启用状态、延迟（秒）、语言与文本提示（≤ 2,000 条 × 512 字符；位图轨只返轨道信息） |
-| 7 | `GET /v1/playback/audio` | `playback.audio.read` | — | 从当前播放位置起约 1 秒的有界交错 PCM（`pcmBase64` ≤ 512 KiB；远控与采集无此资源） |
-| 8 | `GET /v1/playback/audio/dsp` | `playback.audio.dsp` 或 `playback.audio.read` | — | 读取当前音频 DSP 配置、生效状态、采样率、LUFS 补偿及诊断码 |
-| 9 | `POST /v1/playback/audio/dsp` | `playback.audio.dsp` | 32 KiB | 应用实时音频 DSP 配置（30/31/15 段与 8 声道 EQ、声道平衡、LUFS、效果链、7 轨分离、升降频、DSD64–1024） |
-| 10 | `GET /v1/playback/video` | `playback.video.read` | — | 当前视频轨的序号、宽高、帧率、时长、像素格式与色彩信息 |
-| 11 | `GET /v1/playback/lighting` | `playback.lighting.read` | — | 最新一帧边缘氛围灯快照（上/下各 12 区，左/右各 7 区，`videoRect`、主色、平均亮度） |
-| 12 | `GET /v1/playback/lighting/stream` | `playback.lighting.read` | — | 实时边缘氛围灯 SSE 推送流（`text/event-stream`，`event: lighting`，最高 15 fps） |
-| 13 | `POST /v1/playback/overlay` | `playback.video.overlay` | 512 KiB | 向当前本地视频提交、追加或清空定时纯文本/弹幕层 |
-| 14 | `POST /v1/commands` | `playback.control` | 64 KiB | 执行 `play` / `pause` / `seek` / `volume` / `previous` / `next` |
-| 15 | `POST /v1/metadata/proposals` | `metadata.propose` | 32 KiB | 对当前播放/单选素材提交待审核元数据建议（返回 `202 awaiting_review`） |
-| 16 | `GET /v1/operations/{operationId}` | 有效令牌 | — | 查询本扩展近期提交的审核/操作结果（UUID `D` 格式） |
-| 17 | `POST /v1/appearance` | 对应 `appearance.*` | 32 KiB | 切换本扩展包内预设或保存完整用户覆盖 |
-| 18 | `POST /v1/tips` | `tips.append` | 32 KiB | 向 `autoplay` 或 `autolibrary` 追加每日提醒纯文本 |
-| 19 | `GET /v1/library/sections` | `library.sections` | — | 查本扩展已注册的自定义资产库分区与角标 |
-| 20 | `POST /v1/library/sections/{sectionId}/items` | `library.sections` | 2 MiB | 替换本扩展自有 `remote-catalog`/`hybrid` 分区的条目（最多 2,000 条） |
+| 3 | `GET /v1/playback/audio-page` | `playback.audio_page` 或（`session.read` + `playback.subtitles.read`） | — | 完整音频歌词页同步快照（曲目、调色板、歌词、波形、主/副屏 `surfaces[]` 与当前样式）；详见 [AUDIO_LYRICS_PAGE_API.md](AUDIO_LYRICS_PAGE_API.md) |
+| 4 | `GET /v1/playback/audio-page/stream` | 同上 | — | 音频歌词页 SSE 实时流（`state`/`timeline`/`lyrics_changed`/`style_changed`，15–20 Hz 节流，上限 4 路） |
+| 5 | `GET /v1/playback/audio-page/lyrics` | `playback.audio_page` 或 `playback.subtitles.read` | — | 富歌词文档第 0 页（每页 ≤ 100 行，含译文、注音、逐字区间、双人对唱与间奏） |
+| 6 | `GET /v1/playback/audio-page/lyrics/page/{page}` | 同上 | — | 分页读取富歌词第 `page` 页（每页 ≤ 100 行） |
+| 7 | `GET /v1/playback/audio-page/artwork` | `playback.audio_page` 或 `session.read` | — | 当前曲目二进制专辑封面（PNG/JPEG，≤ 4 MiB，附 `ETag`） |
+| 8 | `GET /v1/playback/audio-page/waveform` | `playback.audio_page` 或 `session.read` | — | 降采样归一化音频波形（≤ 256 峰值点） |
+| 9 | `POST /v1/playback/audio-page/style` | `playback.audio_page` 或 `appearance.lyrics` | 32 KiB | 同步更新或清除主播放器与全部副屏克隆窗口的音频歌词页样式（支持白名单 `--ap-*` 变量） |
+| 10 | `GET /v1/playback/lyrics` | `session.read` + `playback.subtitles.read` | — | 第一页歌词与播放时钟（每页 ≤ 32 行）；详见 [LYRIC_API.md](LYRIC_API.md) |
+| 11 | `GET /v1/playback/lyrics/current` | `session.read` + `playback.subtitles.read` | — | 当前唱句、当前词和词内进度 `0..1`（做桌面歌词轮询这个） |
+| 12 | `GET /v1/playback/lyrics/page/{page}` | `session.read` + `playback.subtitles.read` | — | 读取第 `page` 页歌词（`0..20000`） |
+| 13 | `GET /v1/playback/subtitles` | `playback.subtitles.read` | — | 当前字幕启用状态、延迟（秒）、语言与文本提示（≤ 2,000 条 × 512 字符；位图轨只返轨道信息） |
+| 14 | `GET /v1/playback/audio` | `playback.audio.read` | — | 从当前播放位置起约 1 秒的有界交错 PCM（`pcmBase64` ≤ 512 KiB；远控与采集无此资源） |
+| 15 | `GET /v1/playback/audio/dsp` | `playback.audio.dsp` 或 `playback.audio.read` | — | 读取当前音频 DSP 配置、生效状态、采样率、LUFS 补偿及诊断码 |
+| 16 | `POST /v1/playback/audio/dsp` | `playback.audio.dsp` | 32 KiB | 应用实时音频 DSP 配置（30/31/15 段与 8 声道 EQ、声道平衡、LUFS、效果链、7 轨分离、升降频、DSD64–1024） |
+| 17 | `GET /v1/playback/video` | `playback.video.read` | — | 当前视频轨的序号、宽高、帧率、时长、像素格式与色彩信息 |
+| 18 | `GET /v1/playback/lighting` | `playback.lighting.read` | — | 最新一帧边缘氛围灯快照（上/下各 12 区，左/右各 7 区，`videoRect`、主色、平均亮度） |
+| 19 | `GET /v1/playback/lighting/stream` | `playback.lighting.read` | — | 实时边缘氛围灯 SSE 推送流（`text/event-stream`，`event: lighting`，最高 15 fps） |
+| 20 | `POST /v1/playback/overlay` | `playback.video.overlay` | 512 KiB | 向当前本地视频提交、追加或清空定时纯文本/弹幕层 |
+| 21 | `POST /v1/commands` | `playback.control` | 64 KiB | 执行 `play` / `pause` / `seek` / `volume` / `previous` / `next` / `toggle-lyrics` / `show-lyrics` / `hide-lyrics` |
+| 22 | `POST /v1/metadata/proposals` | `metadata.propose` | 32 KiB | 对当前播放/单选素材提交待审核元数据建议（返回 `202 awaiting_review`） |
+| 23 | `GET /v1/operations/{operationId}` | 有效令牌 | — | 查询本扩展近期提交的审核/操作结果（UUID `D` 格式） |
+| 24 | `POST /v1/appearance` | 对应 `appearance.*` | 32 KiB | 切换本扩展包内预设或保存完整用户覆盖 |
+| 25 | `GET /v1/appearance/cursor` | `appearance.cursor` 或 `appearance.theme` | — | 查询自定义鼠标指针预留态与已登记方案元数据（返回 `supported: false`, `cursor_api_reserved`）；详见 [CUSTOM_CURSOR_API.md](CUSTOM_CURSOR_API.md) |
+| 26 | `POST /v1/appearance/cursor` | `appearance.cursor` | 32 KiB | 校验鼠标指针请求契约（非法/`hidden` 槽位返 `400`，合法请求在预留阶段返 `409 cursor_api_reserved`） |
+| 27 | `POST /v1/tips` | `tips.append` | 32 KiB | 向 `autoplay` 或 `autolibrary` 追加每日提醒纯文本 |
+| 28 | `GET /v1/library/sections` | `library.sections` | — | 查本扩展已注册的自定义资产库分区与角标 |
+| 29 | `POST /v1/library/sections/{sectionId}/items` | `library.sections` | 2 MiB | 替换本扩展自有 `remote-catalog`/`hybrid` 分区的条目（最多 2,000 条） |
 
 #### 高频端点请求体速查
 
@@ -557,7 +575,7 @@ API v1 是门槛最低、覆盖面最广的一套，分成四个互相独立的�
 | `403` | `permission_denied` / `cross_origin_denied` | 没授权该权限，或带了非法 `Origin` 头 |
 | `404` | `not_found` / `section_not_found` | 当前没有对应资源（如无音频/无字幕）或分区不存在 |
 | `408` | `request_expired` | 请求超过 10 秒截止时间 |
-| `409` | `context_changed` / `operation_id_reused` / `overlay_unavailable` / `overlay_in_use` / `proposal_budget` / `resource_unavailable` / `audio_dsp_unavailable` / `tips_unavailable` / `host_unavailable` | 切歌/切库导致 `sessionToken` 或版本变化（重新拉 `/v1/session` 即可），或同 `X-Operation-Id` 换了正文 |
+| `409` | `context_changed` / `operation_id_reused` / `cursor_api_reserved` / `overlay_unavailable` / `overlay_in_use` / `proposal_budget` / `resource_unavailable` / `audio_dsp_unavailable` / `tips_unavailable` / `host_unavailable` | 切歌/切库导致 `sessionToken` 或版本变化（重新拉 `/v1/session` 即可），同 `X-Operation-Id` 换了正文，或调用了处于预留状态的鼠标指针写入端点 |
 | `429` | `rate_limit` / `request_budget` / `stream_budget` | 触发限速、120 秒去重池满，或氛围灯 SSE 流超过 4 路上限 |
 
 #### Python 快速联调片段
@@ -824,14 +842,14 @@ public interface ILibraryServerPlugin : IAsyncDisposable
 
 ---
 
-## 八、API v4：AutoPlay 播放器托管与原生扩展模块
+## 八、API v4：AutoPlay 播放器托管、原生与独立进程模块
 
-做低延迟音视频管线扩展（空间对象音频、硬件氛围灯驱动、AI 视频插帧、GPU 画面增强）请用 API v4。模块由宿主在独立可回收 `AssemblyLoadContext` 中加载，支持按平台携带原生动态库。
+做低延迟音视频管线扩展（空间对象音频、硬件氛围灯驱动、AI 视频插帧、GPU 画面增强、开放音频歌词页、预留光标提供方）或**独立进程外部媒体解码器**请用 API v4。托管模块由宿主在独立可回收 `AssemblyLoadContext` 中加载；`external-media-decoder` 则以**纯独立子进程 Worker** 运行，不向宿主加载任何 `.NET` 程序集或原生 DLL。
 
 ### 8.1 清单与多平台目录布局
 
 - `schemaVersion: 4`、`apiMajor: 4`、`requiresComponents: ["autoplay"]`；
-- `playerModule`：
+- 托管/原生模块 `playerModule` 示例：
 
 ```json
 "playerModule": {
@@ -842,29 +860,35 @@ public interface ILibraryServerPlugin : IAsyncDisposable
 }
 ```
 
+- 独立进程外部解码器 `playerModule` 可直接省略 `assembly` 与 `entryType`，改为提供 `decoderWorker`（可执行文件放在 `workers/<rid>/` 下，支持 `win-x64`、`win-arm64`、`linux-x64`、`osx-arm64`，严禁夹带任何脚本后缀，Windows 入口须 `.exe`，主程序与同目录全部伴随库每次启动前均实时复核 SHA-256；完整示例见 [EXTERNAL_DECODER_PLUGIN_API.md](EXTERNAL_DECODER_PLUGIN_API.md)）。
 - `supportedPlatforms` 可选 `"windows"`、`"linux"`、`"macos"`、`"android"`（省略表示全平台）。
-- 原生库按 RID 放在 `native/<rid>/` 下（支持 `win-x64`、`win-arm64`、`linux-x64`、`linux-arm64`、`osx-x64`、`osx-arm64`、`android-x64`、`android-arm64`），宿主解析 P/Invoke 时会自动按当前系统和架构在 `native/<rid>/` 中查找；模型权重放 `models/`，着色器放 `shaders/`（`.hlsl`/`.glsl`/`.hook`/`.spv`，≤ 1 MiB）。
-- 编译期引用 `AutoCard.Player.Extensibility.dll`（`Private="false"`，**不要打进包里**，宿主强制共享同一契约身份）。
+- 托管/原生模块的原生库按 RID 放在 `native/<rid>/` 下（支持 `win-x64`、`win-arm64`、`linux-x64`、`linux-arm64`、`osx-x64`、`osx-arm64`、`android-x64`、`android-arm64`），宿主解析 P/Invoke 时会自动按当前系统和架构在 `native/<rid>/` 中查找；模型权重放 `models/`，着色器放 `shaders/`（`.hlsl`/`.glsl`/`.hook`/`.spv`，≤ 1 MiB）。
+- 托管模块编译期引用 `AutoCard.Player.Extensibility.dll`（`Private="false"`，**不要打进包里**，宿主强制共享同一契约身份）。
 
-### 8.2 四种能力与对应接口
+### 8.2 七种能力与对应接口
 
-| `capability` | 必需权限 | 入口接口（`AutoCard.Player.Extensibility`） | 典型用途与参考 |
+| `capability` | 必需权限 | 入口接口 / 运行模式 | 典型用途与参考 |
 | --- | --- | --- | --- |
 | `object-audio-sink` | `playback.audio.object_output` | `IObjectAudioSinkProvider` / `IObjectAudioOutputSink` | 接收 TrueHD/E-AC-3 等解码后的原始 signed 24-bit 对象 PCM（1..16 路，1..160 样本/帧）与 17 字段 DAMF/ADM 3D 元数据事件；自带 Little-Endian 二进制编解码器 `ObjectAudioBinaryFrameCodec`（魔数 `AOAF`），便于跨进程转发。参考 `assets/plugins/windows-spatial-audio/`。 |
 | `ambient-lighting-sink` | `playback.lighting.read` | `IAmbientLightingSinkProvider` / `IAmbientLightingSink` | 接收非阻塞的 `OnLightingFrame(ExtensionAmbientLightingFrame)` 回调（12/7/12/7 四边 RGB 色彩与黑边矩形），直接驱动 USB / BLE / 局域网屏幕条灯。回调线程不能阻塞。 |
 | `video-frame-interpolator` | `playback.video.frame_interpolation` | `IVideoFrameInterpolatorProvider` / `IVideoFrameInterpolatorSession` | 接收相邻两帧 `PreviousFrame`/`NextFrame` 与插值时刻 `TimeStep ∈ (0, 1)`，输出中间帧并回传耗时与硬切回退结果。详见 [FRAME_INTERPOLATION_PLUGIN_API.md](../development/FRAME_INTERPOLATION_PLUGIN_API.md) 与 `AutoCard.Plugin.RifeInterpolator`。 |
 | `video-frame-enhancer` | `playback.video.enhancement` | `IVideoFrameEnhancerProvider` / `IVideoFrameEnhancerSession` | 支持 **GPU 零拷贝**（Windows D3D11 Shared NT Handle + `IDXGIKeyedMutex` + 同 `AdapterLuid` + `OutputLease` 租约保护）和 **CPU 主机内存** 双路径，完整保留 SDR/HDR PQ/HLG 色彩元信息与热更新参数。参考 `AutoCard.Plugin.VideoEnhancer`。 |
+| `external-media-decoder` | `playback.decoder.external` | **纯独立进程 Worker 协议 v1**（免 `assembly`/`entryType`，`workers/<rid>/`） | 任意原生语言实现自定义视频/音频/电影机 RAW 解码；支持命令模式（`probe`/`video`/`audio`/`still`）与常驻 `session` NDJSON RPC（单 PID 热 Seek、热切分档与热调参）、7 种像素格式（含 4 种 `BAYER16_*` 直通宿主 D3D11 GPU 去拜耳 + CPU 精确回退）、自定义扩展名打开/目录队列准入、伴随 DLL 防侧加载与 3 次崩溃熔断。详见 [EXTERNAL_DECODER_PLUGIN_API.md](EXTERNAL_DECODER_PLUGIN_API.md)。 |
+| `audio-lyrics-page` | `playback.audio_page` | `IAudioLyricsPageProvider` / `IAudioLyricsPageSession` | 进程内订阅音频歌词页状态/时间轴/富歌词并通过 `IAudioLyricsPageHost` 同步更新主/副屏样式（零嵌入式 WebView）。详见 [AUDIO_LYRICS_PAGE_API.md](AUDIO_LYRICS_PAGE_API.md)。 |
+| `custom-cursor-provider` | `appearance.cursor` | `ICustomCursorProvider` | 自定义鼠标指针提供方预留登记（当前版本仅由 `CustomCursorRuntimeRegistry` 记录元数据，不修改运行时光标）。详见 [CUSTOM_CURSOR_API.md](CUSTOM_CURSOR_API.md)。 |
 
 > **复合插件支持**：如果一个 `capability: "video-frame-enhancer"` 的入口类**同时实现了 `IVideoFrameInterpolatorProvider`**，并且清单也申请了 `playback.video.frame_interpolation` 权限，宿主会自动把它的画面增强和插帧能力一并注册（官方 `VideoEnhancer` 插件就是这么做的）。
 
-### 8.3 两套纯 C99 原生 ABI 头文件（跨 C / C++ / Rust）
+### 8.3 三套纯 C99 原生 ABI 与协议头文件（跨 C / C++ / Rust / Zig）
 
-如果你用 C / C++ / Rust 写核心推理或渲染引擎，不用从零定结构体，直接包含仓库里的标准 C99 头文件（所有结构体首字段都是 `uint32_t struct_size`，方便以后前向扩展）：
+如果你用 C / C++ / Rust / Zig 写核心推理、渲染或外部解码引擎，不用从零定结构体，直接包含仓库里的标准 C99 头文件：
 
-1. **视频插帧 Native C ABI v1**：[autocard_vfi_abi.h](../../Shared/src/extensions/AutoCard.Player.Extensibility/Native/autocard_vfi_abi.h)
+1. **视频插帧 Native C ABI v1**：[autocard_vfi_abi.h](../../Shared/src/extensions/AutoCard.Player.Extensibility/Native/autocard_vfi_abi.h)（所有结构体首字段为 `uint32_t struct_size`）
    - 必需导出：`ac_vfi_get_abi_version`、`ac_vfi_probe`、`ac_vfi_create`、`ac_vfi_interpolate`、`ac_vfi_set_param`、`ac_vfi_reset`、`ac_vfi_destroy`。
 2. **视频画面增强 Native C ABI v1**：[autocard_venh_abi.h](../../Shared/src/extensions/AutoCard.Player.Extensibility/Native/autocard_venh_abi.h)
    - 必需导出：`ac_venh_get_abi_version`、`ac_venh_probe`、`ac_venh_create`、`ac_venh_update_param`、`ac_venh_enhance_gpu`、`ac_venh_release_gpu_slot`、`ac_venh_enhance_cpu`、`ac_venh_reset`、`ac_venh_destroy`。
+3. **外部媒体解码器独立进程 Wire Protocol v1**：[autocard_extdec_protocol.h](../../Shared/src/extensions/AutoCard.Player.Extensibility/Native/autocard_extdec_protocol.h)
+   - 定义 56 字节小端 `ac_extdec_frame_header`（魔数 `ACDF`，C11 编译期 `_Static_assert`）、16 字节 `ac_extdec_clock_packet`、7 种 `ac_extdec_pixel_format`（`BGRA8`/`RGBA16_UNORM`/`RGBA16_FLOAT`/`BAYER16_{RGGB,BGGR,GRBG,GBRG}`）、结构化 `stderr` 错误码 `1001..1006` 与环境变量宏；单行 NDJSON 控制响应硬限 **64 KiB**，`stderr` 单行保留前 **4096 字符**。详情见 [EXTERNAL_DECODER_PLUGIN_API.md](EXTERNAL_DECODER_PLUGIN_API.md)。
 
 **写原生模块的三条实用经验**：
 - 宿主已统一处理审片/截帧/暂停/非 1x 倍速/高帧率/连续超时熔断（插帧连续 3 帧超预算自动 5 秒旁路），你只需老实报告 `Capabilities` 和耗时即可；
@@ -987,7 +1011,8 @@ AutoCard 在进入工具箱页面时扫描 `<安装目录>/tools/toolbox/`（**�
 | 在线元数据源 / 歌词源（API v2 JS） | 本指南 + [SCRIPT_API_V2.md](SCRIPT_API_V2.md) + [assets/plugins/online-metadata/scripts/main.js](../../assets/plugins/online-metadata/scripts/main.js)（作参考） |
 | AutoLibrary 服务端插件（API v3） | 本指南 + [LibraryServerPlugins.cs](../../Shared/src/library/AutoCard.Library.Protocol/LibraryServerPlugins.cs)（做多模态加 [LibraryMultimodalSearch.cs](../../Shared/src/library/AutoCard.Library.Protocol/LibraryMultimodalSearch.cs)） |
 | 独立 Python 多模态推理服务 | 本指南第七节 + [examples/multimodal-search-python/server.py](examples/multimodal-search-python/server.py) |
-| AutoPlay 播放器模块（API v4） | 本指南 + 对应的 `Extension*.cs` 接口文件 + 对应的 `autocard_vfi_abi.h` 或 `autocard_venh_abi.h` |
+| AutoPlay 播放器托管/原生模块（API v4） | 本指南 + 对应的 `Extension*.cs` 接口文件 + 对应的 `autocard_vfi_abi.h` 或 `autocard_venh_abi.h` |
+| AutoPlay 外部媒体解码器（API v4 独立进程） | [EXTERNAL_DECODER_PLUGIN_API.md](EXTERNAL_DECODER_PLUGIN_API.md) + [autocard_extdec_protocol.h](../../Shared/src/extensions/AutoCard.Player.Extensibility/Native/autocard_extdec_protocol.h) + [package.schema.json](package.schema.json) |
 | AutoCard 工具箱插件 | 本指南第九节 + [TOOLBOX_EXTENSION_SPEC.md](TOOLBOX_EXTENSION_SPEC.md) + [examples/toolbox-sample/SampleTool.cs](examples/toolbox-sample/SampleTool.cs) |
 
 ### 11.2 可直接改着用的提示词模板
@@ -1035,18 +1060,31 @@ AutoCard 在进入工具箱页面时扫描 `<安装目录>/tools/toolbox/`（**�
 - 样式用 DynamicResource 绑定 FluentAvalonia 画刷以自适应浅深色主题。
 ```
 
-### 11.3 AI 最容易写错的 10 个坑（生成后顺手查一遍）
+**模板 5：写一个 API v4 独立进程外部媒体解码器（C / C++ / Rust / Zig）**
+
+```text
+请按《AutoPlay 外部媒体解码器插件开发指南》（API v4 external-media-decoder / Wire Protocol v1）与 autocard_extdec_protocol.h，为 <目标媒体格式> 编写一个纯独立进程外部解码器 .autoplayex 插件：
+- schemaVersion: 4, apiMajor: 4，权限为 playback.decoder.external（如需面板再加 ui.panel），省略 assembly 与 entryType
+- Worker 可执行文件与全部私有伴随动态库放在 workers/win-x64/（入口为 .exe，严禁放任何脚本），并全部登记在 manifest.files 的 64 位 SHA-256 中；若匹配 .mxf 必须声明 mxfPictureEssenceUls 或 magicBytes，且保持 fallbackOnly: true
+- 直接 #include "autocard_extdec_protocol.h"，实现 probe / video / still（及可选 audio 或 session 常驻 NDJSON 模式，每次响应立即 fflush(stdout)，单行严格 <= 64 KiB）
+- 若源为 RAW 传感器数据，直接输出 bayer16_rggb/bggr/grbg/gbrg 帧并附带色彩侧数据 JSON，交由宿主 D3D11 GPU 着色器完成去拜耳
+- 给出编译脚本与 Python 打包脚本（presets/default.json 仅写 {"name":"Default"}，不含 theme）。
+```
+
+### 11.3 AI 最容易写错的 12 个坑（生成后顺手查一遍）
 
 1. **编造字段或留尾逗号**：`.autoplayex` 的 JSON 解析器严格拒绝未知字段、重复键、注释和尾逗号，写错一个键名整包就载不进去。
-2. **忘了算 SHA-256 或漏登记文件**：除了 `manifest.json` 和 `signature.json`，包里多出一个 `README.md` 没写进 `files` 就会报错。
+2. **忘了算 SHA-256 或漏登记文件**：除了 `manifest.json` 和 `signature.json`，包里多出一个 `README.md` 或 `workers/<rid>/` 下漏登记某个伴随 `.dll` 都会导致整包校验失败或启动被拒。
 3. **配色对比度不够 4.5:1**：AI 挑的浅灰次要文字经常过不了 WCAG 检查，最好用脚本顺手算一下相对亮度比。
 4. **回环 POST 漏了 `X-Operation-Id` 或走了系统代理**：本地开着代理软件时，Python `requests` / Node 经常会把 `127.0.0.1` 拐去代理导致 502，务必显式关代理。
 5. **在 JS v2 里用了 `fetch` / `setTimeout` / `URLSearchParams`**：Jint 沙箱里网络要用 `AutoCard.request`，等待要用 `AutoCard.delay`，不要假定有浏览器或 Node 全局 API。
 6. **把宿主 DLL 打进了插件包**：API v3 / v4 不能打入 `AutoCard.Player.Extensibility.dll` / `AutoCard.Library.Protocol.dll` / `AutoCard.Core.dll`；工具箱不能打入 `AutoCard.Toolbox.Abstractions.dll` 和 `Avalonia*` / `FluentAvalonia*`。
-7. **把旧版 Schema 当成唯一现状**：当前仓库的 [package.schema.json](package.schema.json) 和 [openapi.json](openapi.json) 有少量最新字段还没同步进去（例如 30 段 Audition EQ、声道平衡、LUFS、DSD1024、`thirdPartyComponents`、`library.multimodal_search`），以本指南和运行时代码为准。
+7. **把旧版 Schema 里的细节差异忽略掉**：当前 [package.schema.json](package.schema.json) 和 [openapi.json](openapi.json) 已同步全部 26 项权限、27 条回环路径、`externalDecoderWorker`、`audioLyricsPage` 与 `cursorScheme`，但部分增量 DSP 字段（如 30 段 EQ、声道平衡、LUFS、DSD1024）与服务端运行细则仍以本指南和运行时代码为准。
 8. **外接多模态 HTTP 服务直接照抄旧 `server.py` 导致 422**：记得按第七节兼容当前 1.18.5 服务端实际发送的 `id`/`mime` 和期望的 `embeddings`/`results`、`text_embed`/`audio_text_embed`。
 9. **工具箱插件放进去找不到「刷新」按钮**：当前 AutoCard 每次启动首次进工具箱才扫描，放好文件后直接重启软件即可。
 10. **C++ 原生库没拦异常或卸载崩库**：导出函数全部 `try/catch (...)`，并在销毁/退出时按顺序释放 GPU 和线程资源。
+11. **外部解码器在 `workers/` 放脚本、漏写 `.mxf` 预筛规则或在 `presets/default.json` 塞了 `theme`**：`workers/` 在全部平台严禁 `.bat`/`.cmd`/`.ps1`/`.sh`/`.py` 等脚本，匹配 `.mxf` 必须填 `mxfPictureEssenceUls` 或 `magicBytes`，未申 `appearance.theme` 时 `default.json` 只能写 `{"name":"Default"}`。
+12. **外部解码器 `session` 模式忘记 `fflush(stdout)` 或文本模式写管道**：C/C++ 默认块缓冲会导致宿主等待 NDJSON 响应超时，Windows 下若不走命名管道而误用文本模式 `stdout` 会把 `\n` 改成 `\r\n` 破坏 56 字节 ACDF 帧头。
 
 ---
 
@@ -1056,6 +1094,9 @@ AutoCard 在进入工具箱页面时扫描 `<安装目录>/tools/toolbox/`（**�
   - [英文完整开发指南（English Guide）](API_DEVELOPER_GUIDE.en.md) · [英文入口（README.en.md）](README.en.md)
   - [插件体系入口速览（README）](README.md)
   - [实时歌词 API 详解](LYRIC_API.md)
+  - [开放音频歌词页接口（`playback.audio_page`）](AUDIO_LYRICS_PAGE_API.md)
+  - [自定义鼠标指针预留接口（`appearance.cursor`）](CUSTOM_CURSOR_API.md)
+  - [AutoPlay 外部媒体解码器插件指南（API v4 独立进程协议 v1）](EXTERNAL_DECODER_PLUGIN_API.md)
   - [JavaScript 提供方 API v2 详解](SCRIPT_API_V2.md)
   - [第三方元数据字段映射参考](provider-mapping.md)
   - [AutoLibrary 多模态推理 HTTP API v1](MULTIMODAL_INFERENCE_API_V1.md)
@@ -1063,8 +1104,8 @@ AutoCard 在进入工具箱页面时扫描 `<安装目录>/tools/toolbox/`（**�
   - [AutoPlay 视频插帧插件指南（API v4 / C ABI v1）](../development/FRAME_INTERPOLATION_PLUGIN_API.md)
   - [AutoCard 工具箱扩展规范（API v2.0）](TOOLBOX_EXTENSION_SPEC.md)
 - **机器可读契约与 C 头文件**：
-  - [openapi.json](openapi.json) · [package.schema.json](package.schema.json) · [metadata.schema.json](metadata.schema.json) · [toolbox-manifest.schema.json](toolbox-manifest.schema.json)
-  - [autocard_vfi_abi.h](../../Shared/src/extensions/AutoCard.Player.Extensibility/Native/autocard_vfi_abi.h) · [autocard_venh_abi.h](../../Shared/src/extensions/AutoCard.Player.Extensibility/Native/autocard_venh_abi.h)
+  - [openapi.json](openapi.json) · [package.schema.json](package.schema.json) · [metadata.schema.json](metadata.schema.json) · [toolbox-manifest.schema.json](toolbox-manifest.schema.json) · [plugin-catalog.schema.json](plugin-catalog.schema.json)
+  - [autocard_vfi_abi.h](../../Shared/src/extensions/AutoCard.Player.Extensibility/Native/autocard_vfi_abi.h) · [autocard_venh_abi.h](../../Shared/src/extensions/AutoCard.Player.Extensibility/Native/autocard_venh_abi.h) · [autocard_extdec_protocol.h](../../Shared/src/extensions/AutoCard.Player.Extensibility/Native/autocard_extdec_protocol.h)
 - **可运行示例与官方参考插件**：
   - [examples/](examples/README.md)（`soft-player`、`toolbox-sample`、`multimodal-search-python`、`build-example.py`、`read-current.py`）
   - 随包参考源码：`assets/plugins/audio-effects/`、`assets/plugins/online-metadata/`、`assets/plugins/video-enhancer/`、`assets/plugins/windows-spatial-audio/`、`assets/plugins/squeezelite-terminal/`、`assets/plugins/multimodal-search/`，以及 `Shared/src/plugins/` 下各对应工程。

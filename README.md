@@ -10,20 +10,23 @@
 
 | 文件 | 里面有什么 |
 | --- | --- |
-| [API_DEVELOPER_GUIDE.md](API_DEVELOPER_GUIDE.md) | **完整一站式开放指南（简体中文）**：覆盖 v1～v4 插件包、20 条回环 HTTP/SSE 端点、多模态推理 HTTP API、AutoCard 工具箱 API v2.0、免代码定制、以及用 AI 协助开发插件的提示词与避坑清单 |
+| [API_DEVELOPER_GUIDE.md](API_DEVELOPER_GUIDE.md) | **完整一站式开放指南（简体中文）**：覆盖 v1～v4 插件包（全部 26 项权限、7 项 v4 能力含独立进程外部媒体解码器）、27 条回环 HTTP/SSE 路径 / 29 项操作（`apiMinor=4`，含开放音频歌词页与预留鼠标指针接口）、多模态推理 HTTP API、AutoCard 工具箱 API v2.0、免代码定制、以及用 AI 协助开发插件的提示词与避坑清单 |
 | [API_DEVELOPER_GUIDE.en.md](API_DEVELOPER_GUIDE.en.md) | **Complete Open API & Plugin Development Guide (English)** |
 | [LYRIC_API.md](LYRIC_API.md) | 实时歌词与逐字进度回环接口详解（适合做桌面歌词、状态栏歌词） |
+| [AUDIO_LYRICS_PAGE_API.md](AUDIO_LYRICS_PAGE_API.md) | **开放音频歌词页接口（`playback.audio_page`）**：主播放器与副屏克隆（DisplayClone）同步对齐、SSE 实时流、二进制封面/波形、受限 `--ap-*` Web 风格变量（零嵌入式 WebView） |
+| [CUSTOM_CURSOR_API.md](CUSTOM_CURSOR_API.md) | **自定义鼠标指针预留接口（`appearance.cursor`）**：接口契约、17 槽位与 5 作用域校验、`cursors/*.cur|ani` 打包规范与 `cursor_api_reserved` 预留状态说明 |
 | [SCRIPT_API_V2.md](SCRIPT_API_V2.md) | JavaScript 在线元数据与歌词源（API v2 / Jint 沙箱）详解 |
 | [provider-mapping.md](provider-mapping.md) | 常见影视/动漫/音乐站点到 58 个编辑性元数据字段的映射参考 |
 | [MULTIMODAL_INFERENCE_API_V1.md](MULTIMODAL_INFERENCE_API_V1.md) | AutoLibrary 多模态推理 HTTP API v1（接入自定义 Python / ONNX / GPU 推理服务） |
 | [TOOLBOX_EXTENSION_SPEC.md](TOOLBOX_EXTENSION_SPEC.md) | AutoCard 工具箱第三方扩展开发规范（Toolbox API v2.0） |
 | [SQUEEZELITE_PLUGIN.md](../development/SQUEEZELITE_PLUGIN.md) | AutoLibrary 服务端播放终端插件参考实现（API v3 / SlimProto） |
 | [FRAME_INTERPOLATION_PLUGIN_API.md](../development/FRAME_INTERPOLATION_PLUGIN_API.md) | AutoPlay 视频插帧插件与 Native C ABI v1 详解（API v4） |
+| [EXTERNAL_DECODER_PLUGIN_API.md](EXTERNAL_DECODER_PLUGIN_API.md) | AutoPlay 外部媒体解码器独立进程 Worker 协议 v1 详解（API v4 `external-media-decoder` 子能力） |
 
 ## 契约文件、C 头文件与可运行样例
 
-- **机器可读契约**：[openapi.json](openapi.json) · [package.schema.json](package.schema.json) · [metadata.schema.json](metadata.schema.json) · [toolbox-manifest.schema.json](toolbox-manifest.schema.json)
-- **原生模块 C99 头文件**：[autocard_vfi_abi.h](../../Shared/src/extensions/AutoCard.Player.Extensibility/Native/autocard_vfi_abi.h)（视频插帧） · [autocard_venh_abi.h](../../Shared/src/extensions/AutoCard.Player.Extensibility/Native/autocard_venh_abi.h)（视频画面增强）
+- **机器可读契约**：[openapi.json](openapi.json) · [package.schema.json](package.schema.json) · [metadata.schema.json](metadata.schema.json) · [toolbox-manifest.schema.json](toolbox-manifest.schema.json) · [plugin-catalog.schema.json](plugin-catalog.schema.json)
+- **原生模块 C99 头文件**：[autocard_vfi_abi.h](../../Shared/src/extensions/AutoCard.Player.Extensibility/Native/autocard_vfi_abi.h)（视频插帧） · [autocard_venh_abi.h](../../Shared/src/extensions/AutoCard.Player.Extensibility/Native/autocard_venh_abi.h)（视频画面增强） · [autocard_extdec_protocol.h](../../Shared/src/extensions/AutoCard.Player.Extensibility/Native/autocard_extdec_protocol.h)（外部媒体解码器独立进程协议）
 - **示例代码**：[examples/README.md](examples/README.md)（包含声明式主题包 `soft-player`、回环读取脚本 `read-current.py`、打包脚本 `build-example.py`、AutoCard 工具箱样例 `toolbox-sample`、Python 多模态服务参考 `multimodal-search-python`）
 
 ## 用户速查：怎么安装、更新与安全启动

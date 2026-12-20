@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "AutoPlay / AutoLibrary restricted extension API",
-    "version": "1.2.0",
-    "description": "Loopback only (127.0.0.1), no CORS, rejects non-loopback Host and browser Origin. No AutoCard API, source paths, credentials or internal objects. Explicitly approved per-extension Bearer token on an ephemeral port. Default POST body cap is 64 KiB (/v1/playback/overlay up to 512 KiB; /v1/library/sections/{sectionId}/items up to 2 MiB; DSP/metadata/appearance/tips up to 32 KiB). POST X-Operation-Id values are deduplicated for 120 seconds (32 active per extension, 256 global); metadata acceptance is review queue admission, not a direct library write."
+    "version": "1.4.0",
+    "description": "Loopback only (127.0.0.1), no CORS, rejects non-loopback Host and browser Origin. No embedded WebView or browser runtime, no AutoCard API, source paths, credentials or internal objects. Explicitly approved per-extension Bearer token on an ephemeral port. Default POST body cap is 64 KiB (/v1/playback/overlay up to 512 KiB; /v1/library/sections/{sectionId}/items up to 2 MiB; DSP/metadata/appearance/audio-page-style/cursor/tips up to 32 KiB). POST X-Operation-Id values are deduplicated for 120 seconds (32 active per extension, 256 global); metadata acceptance is review queue admission, not a direct library write. Custom cursor endpoints are interface-reserved (GET returns supported=false, POST validates and returns 409 cursor_api_reserved)."
   },
   "servers": [
     {
@@ -91,6 +91,108 @@
           "429": {
             "description": "Rate or count budget"
           }
+        }
+      }
+    },
+    "/v1/playback/audio-page": {
+      "get": {
+        "operationId": "readAudioLyricsPage",
+        "summary": "Read synchronized audio lyrics page snapshot aligned across MainPlayer and DisplayClone surfaces (playback.audio_page or session.read + playback.subtitles.read; no embedded WebView)",
+        "responses": {
+          "200": {"description": "Current audio lyrics page snapshot", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AudioLyricsPageSnapshot"}}}},
+          "401": {"description": "Invalid token"},
+          "403": {"description": "Permission denied"},
+          "429": {"description": "Rate budget"}
+        }
+      }
+    },
+    "/v1/playback/audio-page/stream": {
+      "get": {
+        "operationId": "streamAudioLyricsPage",
+        "summary": "Subscribe to real-time audio lyrics page Server-Sent Events stream (state, timeline, lyrics_changed, style_changed; max 4 concurrent streams)",
+        "responses": {
+          "200": {"description": "SSE stream (text/event-stream) emitting state/timeline/lyrics_changed/style_changed JSON payloads with 15s keepalive comments and 5s write timeout", "content": {"text/event-stream": {"schema": {"type": "string"}}}},
+          "401": {"description": "Invalid token"},
+          "403": {"description": "Permission denied"},
+          "429": {"description": "Rate or stream budget"}
+        }
+      }
+    },
+    "/v1/playback/audio-page/lyrics": {
+      "get": {
+        "operationId": "readAudioLyricsPageDocument",
+        "summary": "Read first page (up to 100 cues) of rich TTML/LRC lyrics document with romanization, speaker metadata, and countdown gaps (playback.audio_page or playback.subtitles.read)",
+        "responses": {
+          "200": {"description": "Paginated rich audio lyrics document", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AudioLyricsDocument"}}}},
+          "401": {"description": "Invalid token"},
+          "403": {"description": "Permission denied"},
+          "404": {"description": "No active audio lyrics"},
+          "429": {"description": "Rate budget"}
+        }
+      }
+    },
+    "/v1/playback/audio-page/lyrics/page/{page}": {
+      "get": {
+        "operationId": "readAudioLyricsPageDocumentPage",
+        "summary": "Read paginated rich audio lyrics document (100 cues per page)",
+        "parameters": [
+          {"name": "page", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 0, "maximum": 20000}}
+        ],
+        "responses": {
+          "200": {"description": "Paginated rich audio lyrics document", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AudioLyricsDocument"}}}},
+          "400": {"description": "Invalid page"},
+          "401": {"description": "Invalid token"},
+          "403": {"description": "Permission denied"},
+          "404": {"description": "No active audio lyrics"},
+          "429": {"description": "Rate budget"}
+        }
+      }
+    },
+    "/v1/playback/audio-page/artwork": {
+      "get": {
+        "operationId": "readAudioLyricsPageArtwork",
+        "summary": "Read bounded binary album artwork (image/png or image/jpeg, <= 4 MiB, with ETag; playback.audio_page or session.read)",
+        "responses": {
+          "200": {
+            "description": "Binary artwork image bytes with ETag header",
+            "content": {
+              "image/png": {"schema": {"type": "string", "format": "binary"}},
+              "image/jpeg": {"schema": {"type": "string", "format": "binary"}}
+            }
+          },
+          "401": {"description": "Invalid token"},
+          "403": {"description": "Permission denied"},
+          "404": {"description": "No album artwork available"},
+          "429": {"description": "Rate budget"}
+        }
+      }
+    },
+    "/v1/playback/audio-page/waveform": {
+      "get": {
+        "operationId": "readAudioLyricsPageWaveform",
+        "summary": "Read downsampled normalized audio progress waveform (up to 256 samples in 0..1; playback.audio_page or session.read)",
+        "responses": {
+          "200": {"description": "Normalized waveform envelope", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AudioLyricsWaveform"}}}},
+          "401": {"description": "Invalid token"},
+          "403": {"description": "Permission denied"},
+          "404": {"description": "No waveform available"},
+          "429": {"description": "Rate budget"}
+        }
+      }
+    },
+    "/v1/playback/audio-page/style": {
+      "post": {
+        "operationId": "applyAudioLyricsPageStyle",
+        "summary": "Apply or clear declarative audio lyrics page layout/style across MainPlayer and DisplayClone surfaces (playback.audio_page or appearance.lyrics)",
+        "parameters": [{"name": "X-Operation-Id", "in": "header", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "requestBody": {"required": true, "description": "Up to 32 KiB JSON", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AudioLyricsPageStyleRequest"}}}},
+        "responses": {
+          "200": {"description": "Style applied or cleared", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OperationResult"}}}},
+          "400": {"description": "Invalid style or rejected webStyle token"},
+          "401": {"description": "Invalid token"},
+          "403": {"description": "Permission denied"},
+          "409": {"description": "Context or operation conflict"},
+          "429": {"description": "Rate budget"}
         }
       }
     },
@@ -528,6 +630,31 @@
               }
             }
           }
+        }
+      }
+    },
+    "/v1/appearance/cursor": {
+      "get": {
+        "operationId": "readCustomCursorState",
+        "summary": "Read reserved custom mouse cursor interface status and registered read-only scheme metadata (appearance.cursor or appearance.theme)",
+        "responses": {
+          "200": {"description": "Reserved cursor state snapshot (supported=false, statusCode=cursor_api_reserved)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CursorStateSnapshot"}}}},
+          "401": {"description": "Invalid token"},
+          "403": {"description": "Permission denied"},
+          "429": {"description": "Rate budget"}
+        }
+      },
+      "post": {
+        "operationId": "requestCustomCursorOverride",
+        "summary": "Validate custom cursor override request against reserved interface contract (always returns 409 cursor_api_reserved; never mutates runtime cursor)",
+        "parameters": [{"name": "X-Operation-Id", "in": "header", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "requestBody": {"required": true, "description": "Up to 32 KiB JSON", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CursorOverrideRequest"}}}},
+        "responses": {
+          "400": {"description": "Invalid descriptor, unsupported scope, or forbidden hidden slot"},
+          "401": {"description": "Invalid token"},
+          "403": {"description": "Permission denied"},
+          "409": {"description": "Reserved interface only (code=cursor_api_reserved, supported=false)"},
+          "429": {"description": "Rate budget"}
         }
       }
     },
@@ -1069,7 +1196,10 @@
                 "seek",
                 "volume",
                 "previous",
-                "next"
+                "next",
+                "toggle-lyrics",
+                "show-lyrics",
+                "hide-lyrics"
               ]
             }
           }
@@ -1092,7 +1222,7 @@
           },
           "apiMinor": {
             "type": "integer",
-            "minimum": 2
+            "minimum": 4
           },
           "hostVersion": {
             "type": "string"
@@ -1125,6 +1255,33 @@
               "maxFps": {"type": "integer"}
             }
           },
+          "audioLyricsPage": {
+            "type": "object",
+            "properties": {
+              "snapshot": {"type": "string"},
+              "stream": {"type": "string"},
+              "lyrics": {"type": "string"},
+              "artwork": {"type": "string"},
+              "waveform": {"type": "string"},
+              "style": {"type": "string"},
+              "permission": {"type": "string"},
+              "maxStreams": {"type": "integer"},
+              "supportsDisplayCloneAlignment": {"type": "boolean"},
+              "embeddedWebView": {"type": "boolean"}
+            }
+          },
+          "customCursor": {
+            "type": "object",
+            "properties": {
+              "reserved": {"type": "boolean"},
+              "runtimeApplied": {"type": "boolean"},
+              "statusCode": {"type": "string"},
+              "endpoint": {"type": "string"},
+              "permission": {"type": "string"},
+              "slots": {"type": "array", "items": {"type": "string"}},
+              "scopes": {"type": "array", "items": {"type": "string"}}
+            }
+          },
           "permissions": {
             "type": "array",
             "items": {
@@ -1152,7 +1309,10 @@
               "seek",
               "volume",
               "previous",
-              "next"
+              "next",
+              "toggle-lyrics",
+              "show-lyrics",
+              "hide-lyrics"
             ]
           },
           "value": {
@@ -1198,6 +1358,76 @@
           "sessionToken",
           "preset"
         ]
+      },
+      "AudioLyricsPageSnapshot": {
+        "type": "object",
+        "properties": {
+          "revision": {"type": "integer"},
+          "timestampUtcMs": {"type": "integer"},
+          "isAudioPresentationActive": {"type": "boolean"},
+          "track": {"type": "object"},
+          "playback": {"type": "object"},
+          "appearance": {"type": "object"},
+          "lyrics": {"type": "object"},
+          "waveform": {"anyOf": [{"$ref": "#/components/schemas/AudioLyricsWaveform"}, {"type": "null"}]},
+          "surfaces": {"type": "array", "items": {"type": "object"}},
+          "activeStyle": {"anyOf": [{"$ref": "package.schema.json#/$defs/audioLyricsPage"}, {"type": "null"}]},
+          "activeStyleRevision": {"type": "integer"}
+        }
+      },
+      "AudioLyricsDocument": {
+        "type": "object",
+        "properties": {
+          "lyricId": {"type": ["string", "null"]},
+          "enabled": {"type": "boolean"},
+          "isTtml": {"type": "boolean"},
+          "hasTranslation": {"type": "boolean"},
+          "hasRomanization": {"type": "boolean"},
+          "totalLines": {"type": "integer"},
+          "page": {"type": "integer"},
+          "pageSize": {"type": "integer"},
+          "pageCount": {"type": "integer"},
+          "truncated": {"type": "boolean"},
+          "lines": {"type": "array", "maxItems": 100, "items": {"type": "object"}},
+          "gaps": {"type": "array", "maxItems": 256, "items": {"type": "object"}}
+        }
+      },
+      "AudioLyricsWaveform": {
+        "type": "object",
+        "properties": {
+          "durationSeconds": {"type": "number"},
+          "loadedFraction": {"type": "number"},
+          "peaks": {"type": "array", "maxItems": 256, "items": {"type": "number", "minimum": 0, "maximum": 1}}
+        }
+      },
+      "AudioLyricsPageStyleRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sessionToken": {"type": ["string", "null"]},
+          "clear": {"type": "boolean", "default": false},
+          "style": {"anyOf": [{"$ref": "package.schema.json#/$defs/audioLyricsPage"}, {"type": "null"}]}
+        }
+      },
+      "CursorStateSnapshot": {
+        "type": "object",
+        "properties": {
+          "supported": {"type": "boolean"},
+          "statusCode": {"type": "string"},
+          "message": {"type": "string"},
+          "registeredExtensionId": {"type": ["string", "null"]},
+          "registeredScheme": {"anyOf": [{"$ref": "package.schema.json#/$defs/cursorScheme"}, {"type": "null"}]},
+          "capabilities": {"type": "object"}
+        }
+      },
+      "CursorOverrideRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "scope": {"enum": ["application", "audio-lyrics-page", "dialogs", "library-browser", "playback-stage"]},
+          "clear": {"type": "boolean", "default": false},
+          "scheme": {"anyOf": [{"$ref": "package.schema.json#/$defs/cursorScheme"}, {"type": "null"}]}
+        }
       }
     }
   }
