@@ -1,6 +1,5 @@
 # AutoPlay 外部媒体解码器插件开发指南（API v4 / 独立进程 Worker 协议 v1）
 
-> **适用版本**：AutoPlay / AutoCard / AutoLibrary **1.18.5**（Build `1796` 起全量安全加固，全发行渠道 Desktop / Microsoft Store / Steam 开放）
 >
 > **配套契约文件**：
 > - **C99/C11 协议头文件**：[autocard_extdec_protocol.h](../../Shared/src/extensions/AutoCard.Player.Extensibility/Native/autocard_extdec_protocol.h)
