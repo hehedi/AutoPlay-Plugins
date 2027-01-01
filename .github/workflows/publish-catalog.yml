@@ -4,6 +4,7 @@ on:
   push:
     branches: ['main']
     paths:
+      - '.github/workflows/publish-catalog.yml'
       - 'packages/**'
       - 'docs/**'
       - 'registry/**'
@@ -12,6 +13,8 @@ on:
       - 'scripts/**'
       - 'dist/catalog.v1.json'
       - 'dist/catalog.v1.sig.json'
+  release:
+    types: [published, edited, released, prereleased, unpublished, deleted]
   workflow_dispatch:
 
 permissions:
@@ -27,17 +30,22 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout default branch
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
 
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
-      - name: Build static catalog and stage folder packages
+      - name: Build static catalog from Releases, folder packages, and registry
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
-          python3 scripts/build_catalog.py --output _site
+          python3 scripts/build_catalog.py --output _site --scan-releases
           # 仅当仓库内预签名的 dist/catalog.v1.json 与 dist/catalog.v1.sig.json 摘要完全一致
           # 且与当前聚合的 plugins 内容一致时，一并部署官方签名索引；
           # 否则部署最新生成的无签名直连目录，绝不附带过期的 sig 文件导致验签失败。
